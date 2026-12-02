@@ -1831,16 +1831,18 @@ div.theorem {
 div.theorem > :last-child {
     margin-bottom: 0;
 }
+/* The divider above the proof always takes up space (transparent while closed),
+   so opening the proof only changes a color and the "Proof" toggle stays put. */
 div.theorem details.derivation {
     background-color: transparent;
     border: none;
+    border-top: thin solid transparent;
     border-radius: 0;
-    padding: 0;
-    margin: 0.4em 0 0 0;
+    padding: 0.5em 0 0 0;
+    margin: 0;
 }
 div.theorem details.derivation[open] {
-    border-top: thin solid #ddd;
-    padding-top: 0.6em;
+    border-top-color: #ddd;
 }
 
 /* End-of-proof mark, pushed to the right end of its line. */
