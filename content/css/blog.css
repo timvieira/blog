@@ -1817,3 +1817,38 @@ details.code-toggle[open] > summary::before {
     overflow-x: auto;
     white-space: pre;
 }
+
+/* Theorem-like statements (Proposition, Corollary, ...) with their proof
+   folded into the same block: wrap the statement and its
+   <details class="derivation"> in <div class="theorem" markdown="1">. */
+div.theorem {
+    border-left: 3px solid #555;
+    background-color: rgba(0, 0, 0, 0.035);
+    padding: 10px 16px;
+    margin-bottom: 1.2em;
+    border-radius: 0 4px 4px 0;
+}
+div.theorem > :last-child {
+    margin-bottom: 0;
+}
+div.theorem details.derivation {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0.4em 0 0 0;
+}
+div.theorem details.derivation[open] {
+    border-top: thin solid #ddd;
+    padding-top: 0.6em;
+}
+
+/* End-of-proof mark, pushed to the right end of its line. */
+.qed {
+    float: right;
+    margin-left: 1em;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
