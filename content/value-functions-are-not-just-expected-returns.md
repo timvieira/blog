@@ -1,0 +1,568 @@
+title: Value Functions Are Not Just Expected Returns
+date: 2026-12-11
+status: draft
+comments: true
+tags: RL, Lagrange-multipliers, optimization, linear-programming, implicit-function-theorem, gradient
+
+Almost everyone I know says that "the value function is just the expected
+return." Although that's *basically true*, there are some subtle and beautiful
+things about value functions that will not be appreciated with this
+*dismissive* attitude.
+
+Here are some facts that most people who work in reinforcement learning don't
+know, or at least don't see as one fact:
+
+* The value function $V_\pi$ is a vector of
+  [Lagrange multipliers](https://en.wikipedia.org/wiki/Lagrange_multiplier).
+  Policy evaluation is the "backward pass" for the problem of optimizing the
+  policy.
+
+* The policy gradient theorem is not a separate theorem: it falls out of the
+  same Lagrangian in one line.
+
+* The optimal value function $V^*$ is the solution to the *dual* of a linear
+  program over state–action frequencies, and the (negated) advantage function
+  is the slack in the dual's constraints.
+
+* Policy iteration is block-coordinate ascent on the Lagrangian.
+
+This post is a sequel to
+[Backprop Is Not Just the Chain Rule](https://timvieira.github.io/blog/backprop-is-not-just-the-chain-rule/).
+In that post, I showed that backprop is the method of Lagrange multipliers in
+disguise: the adjoints that backprop computes are the multipliers on the
+constraints that define the intermediate variables. At the end, I mentioned that
+the same story works for *cyclic* constraints, and that one example is computing
+the value function in a Markov decision process. This post works out that
+example.
+
+<a href="/blog/downloads/value-functions/test_value_functions.py" class="verified" target="_blank">✓</a> = numerically verified. Each check mark links to the test file,
+[test_value_functions.py](/blog/downloads/value-functions/test_value_functions.py),
+and hovering over it shows the name of the test.
+
+
+### Value Functions $\ne$ What You Learned in RL 101
+
+Let $\langle \mathcal{S}, \mathcal{A}, p_0, p, r, \gamma \rangle$ be a Markov
+decision process with finitely many states $\mathcal{S}$ and actions
+$\mathcal{A}$, an initial-state distribution $p_0(s)$, a transition
+distribution $p(s' \mid s, a)$, a reward $r(s,a)$, and a discount factor $0 \le
+\gamma < 1$. A policy $\pi(a \mid s)$ picks actions. We want the policy with the
+largest (normalized<footnote>The factor $(1-\gamma)$ makes the weights
+$(1-\gamma)\gamma^t$ sum to one, which keeps every quantity in this post on the
+same scale as the rewards. It changes nothing else.</footnote>) discounted
+return,
+
+$$
+J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right],
+$$
+
+where the expectation is over trajectories with $s_0 \sim p_0$, $a_t \sim
+\pi(\cdot \mid s_t)$, and $s_{t+1} \sim p(\cdot \mid s_t, a_t)$.
+
+The usual story introduces the value function $V_\pi(s)$ as the expected
+return starting from state $s$, shows that it satisfies the Bellman equation,
+
+$$
+V_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, V_\pi(s') \right),
+$$
+
+and defines $Q_\pi(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s,a) V_\pi(s')$ and
+the advantage $A_\pi(s,a) = Q_\pi(s,a) - V_\pi(s)$. Then come the theorems:
+the policy gradient theorem, policy improvement, the linear programming
+formulation, ... each with its own proof and its own bag of tricks.
+
+The value function is presented as a *definition* that turns out to be useful.
+Why it's useful is something you're supposed to absorb by osmosis. Let's see
+where it comes from instead.
+
+
+## Value Functions by the Method of Lagrange Multipliers
+
+If we were writing *a program* to compute $J(\pi)$, we wouldn't sum over
+infinitely long trajectories. We'd compute how often each state is visited, and
+average the rewards under that distribution:
+
+```python
+def J(π):
+    δ = solve(I - γ * P_π.T, (1-γ) * p0)     # how often each state is visited
+    return sum(δ[s] * π[s,a] * r[s,a] for s in S for a in A)
+```
+
+where $P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)$. The intermediate
+variable $\delta$ is the (discounted) *occupancy measure*: $\delta(s)$ is the
+$(1-\gamma)\gamma^t$-weighted probability of being in state $s$ at time $t$,
+summed over $t$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
+It's a probability distribution over states,<footnote>Sum the balance equations
+below over $s'$: the total mass $m = \sum_{s} \delta(s)$ satisfies
+$m = (1-\gamma) + \gamma m$, so $m = 1$. That's why we never need
+to add a sum-to-one constraint (but see the average-reward case
+<a href="#vf-generalizations">below</a>).</footnote> and it is the unique
+solution to the *balance equations*: probability mass in state $s'$ either
+started there, or flowed in from somewhere else.
+
+Here's our program, written as a constrained optimization problem, just like in
+the backprop post:
+
+$$
+\begin{align*}
+\underset{\pi}{\text{argmax}}\ & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
+\text{s.t.} \quad
+\delta(s') &= (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a)
+\quad\text{for all } s' \in \mathcal{S}
+\end{align*}
+$$
+
+The variables fall into the same three categories as before:
+
+* **input variables** ($\pi$): the policy.
+
+* **intermediate variables** ($\delta$): defined by the balance equations.
+  Unlike the backprop post, these constraints are *cyclic*: $\delta(s')$
+  depends on $\delta(s)$, which can depend on $\delta(s')$. So the "forward
+  pass" is a linear solve rather than a sweep in topological order.
+
+* **output variable**: the expected reward under $\delta$ and $\pi$.
+
+(We also need $\pi(\cdot \mid s)$ to be a distribution. I'll ignore that
+constraint until the policy needs optimizing.)
+
+#### The Lagrangian
+
+Attach a multiplier $\lambda(s')$ to each balance equation. Writing $b(s') =
+(1-\gamma)\,p_0(s')$ for the mass that starts in $s'$,
+
+$$
+\begin{align*}
+\mathcal{L}(\pi, \delta, \lambda)
+= & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
+& + \sum_{s'} \lambda(s') \left( b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) - \delta(s') \right).
+\end{align*}
+$$
+
+Just like last time, let's look at the conditions $\nabla \mathcal{L} = 0$ by
+variable type.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagrangian_gradients" title="test_lagrangian_gradients" class="verified" target="_blank">✓</a>
+
+**Multipliers** ($\lambda$): Setting the gradient with respect to the
+multipliers to zero gives back the constraints,
+
+$$
+\nabla_{\! \lambda(s')} \mathcal{L} = 0
+\quad\Leftrightarrow\quad
+\delta(s') = b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a).
+$$
+
+So $\delta$ must be the occupancy measure of $\pi$, which we'll call
+$\delta_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_forward_pass_is_occupancy" title="test_forward_pass_is_occupancy" class="verified" target="_blank">✓</a>
+This is the forward pass. In vector form, it's the linear system
+$(I - \gamma P_\pi^\top)\, \delta = b$.
+
+**Intermediate variables** ($\delta$): Setting the gradient with respect to the
+intermediate variables to zero tells us what to do with the multipliers.
+
+$$
+\begin{align*}
+0 &= \nabla_{\! \delta(s)} \mathcal{L} \\
+&= \sum_a \pi(a \mid s)\, r(s,a) + \gamma \sum_{s'} \lambda(s') \sum_a \pi(a \mid s)\, p(s' \mid s,a) - \lambda(s) \\
+&\Updownarrow \\
+\lambda(s) &= \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \right)
+\end{align*}
+$$
+
+*Key observation*: The last equation should look very familiar. It is
+*exactly* the Bellman equation! Its unique solution is $\lambda =
+V_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_backward_pass_is_policy_evaluation" title="test_backward_pass_is_policy_evaluation" class="verified" target="_blank">✓</a>
+Policy evaluation is the backward pass. In vector form, it's the linear system
+$(I - \gamma P_\pi)\, \lambda = r_\pi$, where $r_\pi(s) = \sum_a \pi(a \mid s)
+r(s,a)$. Notice the transpose: the forward pass pushes probability mass forward
+along transitions ($P_\pi^\top$), and the backward pass pulls credit backward
+along the same transitions ($P_\pi$). That's the same relationship that holds
+between a program and its adjoint program in backprop.
+
+Also notice what's missing: $\delta$ dropped out. The Lagrangian is linear in
+$\delta$, so the multipliers don't depend on where the policy actually goes. We
+can evaluate a policy in states that it never visits. That's why the value
+function is a function of *every* state.
+
+**Input variables** ($\pi$): Here's where it pays off. The gradient with
+respect to the policy is
+
+$$
+\nabla_{\! \pi(a \mid s)} \mathcal{L}
+= \delta(s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right),
+$$
+
+which, once the forward and backward passes have set $\delta = \delta_\pi$ and
+$\lambda = V_\pi$, is $\delta_\pi(s)\, Q_\pi(s,a)$. Same as in the backprop
+post, the gradient of the Lagrangian is the gradient of the function that we
+actually care about:
+
+<div class="theorem" markdown="1">
+
+**Proposition (policy gradient theorem):** For any policy $\pi$,<a href="/blog/downloads/value-functions/test_value_functions.py#test_policy_gradient_theorem" title="test_policy_gradient_theorem" class="verified" target="_blank">✓</a>
+
+$$
+\frac{\partial J(\pi)}{\partial \pi(a \mid s)}
+= \nabla_{\! \pi(a \mid s)} \mathcal{L}(\pi, \delta_\pi, V_\pi)
+= \delta_\pi(s)\, Q_\pi(s,a).
+$$
+
+<details class="derivation" markdown="1">
+<summary>Proof</summary>
+
+Since $\delta_\pi$ satisfies the constraints, the second term of the Lagrangian
+is zero, so $J(\pi) = \mathcal{L}(\pi, \delta_\pi, \lambda)$ for *any*
+$\lambda$. Differentiate both sides with respect to $\pi$, remembering that
+$\delta_\pi$ depends on $\pi$ (by the
+[implicit function theorem](https://en.wikipedia.org/wiki/Implicit_function_theorem),
+because $I - \gamma P_\pi^\top$ is invertible):
+
+$$
+\frac{\partial J(\pi)}{\partial \pi(a \mid s)}
+= \nabla_{\! \pi(a \mid s)} \mathcal{L}
++ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\partial \delta_\pi(s'')}{\partial \pi(a \mid s)}.
+$$
+
+The second term is the annoying one: it needs the derivative of the occupancy
+measure with respect to the policy. But we get to choose $\lambda$, and
+choosing $\lambda = V_\pi$ makes $\nabla_{\delta} \mathcal{L} = 0$, so the
+annoying term vanishes. What's left is $\nabla_{\pi(a \mid s)}
+\mathcal{L}(\pi, \delta_\pi, V_\pi) = \delta_\pi(s)\, Q_\pi(s,a)$.
+<span class="qed">$\blacksquare$</span>
+
+</details>
+
+</div>
+
+That's the whole proof. Compare it with the usual proof, which unrolls the
+Bellman equation and pushes the derivative through an infinite sum. The
+Lagrangian version says *why* $Q_\pi$ shows up: it's the input "adjoint,"
+assembled from the multipliers of the downstream constraints.
+
+For a parameterized policy $\pi_\theta$, the chain rule finishes the job,
+
+$$
+\nabla_\theta J = \sum_{s,a} \delta_\pi(s)\, Q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s)
+= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right],
+$$
+
+which is the usual
+[likelihood-ratio form](https://timvieira.github.io/blog/the-likelihood-ratio-gradient/).
+For a softmax policy, $\pi_\theta(a \mid s) \propto \exp \theta(s,a)$, it's
+$\delta_\pi(s)\, \pi(a \mid s)\, A_\pi(s,a)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_softmax_policy_gradient" title="test_softmax_policy_gradient" class="verified" target="_blank">✓</a>
+
+*Where's the advantage?* The constraint has more than one correct way to write
+it. Since $\sum_a \pi(a \mid s) = 1$, we could have written its left-hand side
+as $\sum_{a} \delta(s')\, \pi(a \mid s')$ instead of $\delta(s')$. That
+Lagrangian has the same multipliers, but its gradient with respect to the
+policy is $\delta_\pi(s)\, A_\pi(s,a)$ instead of $\delta_\pi(s)\,
+Q_\pi(s,a)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_equivalent_constraint_gives_advantage" title="test_equivalent_constraint_gives_advantage" class="verified" target="_blank">✓</a>
+The two differ by $\delta_\pi(s)\, V_\pi(s)$, which is the same for every
+action, so it's invisible to any change of the policy that keeps it a
+distribution. In other words, the advantage form of the policy gradient, with its
+baseline of $V_\pi$, comes from a choice about how to write down the
+constraint.
+
+#### What Does the Multiplier Mean?
+
+The textbook interpretation of a Lagrange multiplier is a *shadow price*: how
+much the optimal objective would improve if the constraint were loosened a
+little. In the backprop post, that gave us adjoints, the sensitivity of the
+output to each intermediate variable. Here, the thing we can loosen is $b(s)$,
+the probability mass that starts in state $s$.
+
+<div class="theorem" markdown="1">
+
+**Proposition:** Let $J_\pi(b) = \sum_{s,a} \delta(s)\,\pi(a \mid s)\, r(s,a)$
+where $\delta$ solves the balance equations with right-hand side $b$. Then
+$\nabla_{b} J_\pi = V_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_value_is_shadow_price" title="test_value_is_shadow_price" class="verified" target="_blank">✓</a>
+
+<details class="derivation" markdown="1">
+<summary>Proof</summary>
+
+$J_\pi(b) = r_\pi^\top (I - \gamma P_\pi^\top)^{-1} b = \left( (I - \gamma
+P_\pi)^{-1} r_\pi \right)^\top b = V_\pi^\top b$, which is linear in $b$ with
+gradient $V_\pi$. <span class="qed">$\blacksquare$</span>
+
+</details>
+
+</div>
+
+So $V_\pi(s)$ is how much the return goes up if a little extra probability mass
+shows up in state $s$. That's precisely the informal meaning of "the value of
+being in state $s$," but now it's a *derivative*, not a definition.
+
+
+## The Optimal Value Function Is the Optimal Multiplier
+
+So far, the policy has been fixed. What about optimizing it? Let's put $\pi$
+back in as a decision variable, along with its constraints, $\pi(a \mid s) \ge
+0$ and $\sum_a \pi(a \mid s) = 1$. As written, the problem is not convex: the
+constraints multiply $\delta$ by $\pi$. But there's a classic trick (Manne,
+1960). Change variables to the joint state–action frequencies,
+$\mu(s,a) = \delta(s)\, \pi(a \mid s)$. Everything becomes linear:
+
+$$
+\begin{align*}
+\underset{\mu \ge 0}{\text{max}}\ & \sum_{s,a} \mu(s,a)\, r(s,a) \\
+\text{s.t.} \quad
+\sum_a \mu(s',a) &= b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \quad\text{for all } s' \in \mathcal{S}
+\end{align*}
+$$
+
+We can recover the original variables from a solution:
+$\delta(s) = \sum_a \mu(s,a)$ and $\pi(a \mid s) = \mu(s,a)/\delta(s)$.
+The sum-to-one constraint on $\pi$ is automatic.
+
+The Lagrangian now has two kinds of multipliers: $\lambda(s')$ for the balance
+equations, as before, and $\eta(s,a) \ge 0$ for the nonnegativity constraints,
+
+$$
+\begin{align*}
+\mathcal{L}(\mu, \lambda, \eta)
+= & \sum_{s,a} \mu(s,a)\, r(s,a) \\
+& + \sum_{s'} \lambda(s') \left( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) - \sum_a \mu(s',a) \right) \\
+& + \sum_{s,a} \eta(s,a)\, \mu(s,a).
+\end{align*}
+$$
+
+Setting $\nabla_{\mu(s,a)} \mathcal{L} = 0$ and solving for the slack gives
+
+$$
+\eta(s,a) = \lambda(s) - \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right).
+$$
+
+The requirement that $\eta \ge 0$ turns this into a family of inequalities,
+which are precisely the constraints of the dual linear program,
+
+$$
+\begin{align*}
+\underset{\lambda}{\text{min}}\ & \sum_{s} b(s)\, \lambda(s) \\
+\text{s.t.} \quad
+\lambda(s) &\ge r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \quad\text{for all } s \in \mathcal{S}, a \in \mathcal{A}
+\end{align*}
+$$
+
+Here's the punchline.
+
+<div class="theorem" markdown="1">
+
+**Proposition:** Suppose $p_0(s) > 0$ for every state. Then the dual linear
+program has the unique solution $\lambda^* = V^*$, the optimal value
+function.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lp_multipliers_are_optimal_values" title="test_lp_multipliers_are_optimal_values" class="verified" target="_blank">✓</a> Moreover, at the optimum,
+
+* $\eta^*(s,a) = V^*(s) - Q^*(s,a) = -A^*(s,a) \ge 0$: the slack is
+  the negated optimal advantage;
+* complementary slackness, $\mu^*(s,a)\, \eta^*(s,a) = 0$, says that an
+  optimal policy only takes actions with zero advantage, i.e., it is greedy
+  with respect to $Q^*$, and then the constraints that hold with equality give
+  the Bellman optimality equation, $V^*(s) = \max_a Q^*(s,a)$;
+* there is no duality gap: $J(\pi^*) = \sum_s b(s)\, V^*(s)$.
+
+<details class="derivation" markdown="1">
+<summary>Proof</summary>
+
+Write $(T\lambda)(s) = \max_a \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\,
+\lambda(s') \right)$ for the Bellman optimality operator. The dual constraints
+say $\lambda \ge T\lambda$. The operator $T$ is monotone ($\lambda \ge \lambda'$
+implies $T\lambda \ge T\lambda'$) and a $\gamma$-contraction whose fixed point
+is $V^*$. So any feasible $\lambda$ satisfies $\lambda \ge T\lambda \ge
+T^2\lambda \ge \cdots \to V^*$, i.e., $\lambda \ge V^*$. Since $b > 0$, the
+objective $b^\top \lambda \ge b^\top V^*$, with equality only if $\lambda =
+V^*$. And $V^*$ is feasible, since $V^* = TV^*$. So $V^*$ is the unique
+solution.
+
+The rest is standard linear programming duality. Both programs are feasible and
+bounded, so there is no gap, and the KKT conditions hold:<a href="/blog/downloads/value-functions/test_value_functions.py#test_kkt_at_optimum" title="test_kkt_at_optimum" class="verified" target="_blank">✓</a>
+stationarity gave us $\eta^* = V^* - Q^*$, and complementary slackness says that
+$\mu^*(s,a) > 0$ only where $Q^*(s,a) = V^*(s)$.
+<span class="qed">$\blacksquare$</span>
+
+</details>
+
+</div>
+
+If some states have $p_0(s) = 0$, the dual solution need not be unique, but
+$V^*$ is still one of its solutions.
+
+So, the optimal value function is not just the expected return of the optimal
+policy. It's the vector of prices on the balance constraints. The Bellman
+optimality equation is not just a recursive identity. It's dual feasibility
+plus complementary slackness.
+
+#### Policy Iteration Is Block-Coordinate Ascent
+
+In the backprop post, I said that backprop is a *particular* strategy for
+optimizing the Lagrangian: block-coordinate steps that solve exactly for the
+intermediates, then for the multipliers, and then a gradient step on the
+inputs. Policy iteration is the same strategy, except that the last step is an
+exact maximization:
+
+1. Solve $\nabla_\lambda \mathcal{L} = 0$ for $\delta$: $\delta = \delta_\pi$.
+2. Solve $\nabla_\delta \mathcal{L} = 0$ for $\lambda$: $\lambda = V_\pi$ (policy evaluation).
+3. Maximize $\mathcal{L}$ over policies with $\delta$ and $\lambda$ held fixed.
+   $\mathcal{L}$ is linear in $\pi(\cdot \mid s)$ with coefficients
+   $\delta(s)\, Q_\pi(s,a)$, so the maximizer puts all its mass on $\arg\max_a
+   Q_\pi(s,a)$ (policy improvement).
+
+Notice that $\delta(s) \ge 0$ doesn't change which action wins step 3, so
+policy iteration can skip step 1 entirely. That's why you never see occupancy
+measures in policy iteration: they're there, but their only job is to scale
+the gradient, and greedy steps don't care about scale. The steps reach the
+optimum of the linear program, and $J$ never decreases along the way (that's
+the policy improvement theorem).<a href="/blog/downloads/value-functions/test_value_functions.py#test_policy_iteration_is_block_coordinate" title="test_policy_iteration_is_block_coordinate" class="verified" target="_blank">✓</a>
+
+Policy *gradient* methods, on the other hand, are exactly the backprop
+strategy: two block-coordinate solves, then a gradient step on the inputs.
+
+
+<div id="vf-generalizations"></div>
+### Generalizations
+
+**Average reward.** For the average reward criterion, drop $\gamma$ and $b$
+from the balance equations. Now the balance equations no longer pin down the
+total mass, so we have to add the constraint $\sum_{s,a} \mu(s,a) = 1$, and it
+gets its own multiplier, $g$. At the optimum, $g$ is the optimal average
+reward, and the balance multipliers $h$ satisfy the average-reward Bellman
+equation,<a href="/blog/downloads/value-functions/test_value_functions.py#test_average_reward_multiplier_is_gain" title="test_average_reward_multiplier_is_gain" class="verified" target="_blank">✓</a>
+
+$$
+g + h(s) = \max_a \left( r(s,a) + \sum_{s'} p(s' \mid s,a)\, h(s') \right).
+$$
+
+I always found the extra $g$ in the average-reward Bellman equation a bit
+mysterious. It's just the multiplier on the normalization constraint that the
+discounted case gets for free.
+
+**Entropy regularization.** Add $\tau$ times the policy's entropy, weighted by
+the occupancy measure, to the objective: $-\tau \sum_{s,a} \mu(s,a) \log
+\pi(a \mid s)$, which is concave in $\mu$. The same derivation goes through
+with one extra term. Setting $\nabla_{\mu(s,a)} \mathcal{L} = 0$ gives
+$\tau \log \pi(a \mid s) = Q(s,a) - \lambda(s)$, so the policy is a softmax of
+$Q/\tau$, and its normalization forces $\lambda(s) = \tau \log \sum_a \exp\left(
+Q(s,a) / \tau \right)$, the "soft" Bellman equation.<a href="/blog/downloads/value-functions/test_value_functions.py#test_entropy_regularized" title="test_entropy_regularized" class="verified" target="_blank">✓</a>
+[Neu, Jonsson, and Gómez (2017)](https://arxiv.org/abs/1705.07798) work out the
+general version of this story.
+
+**Other dynamic programs.** Nothing here was specific to reinforcement
+learning. Any dynamic program that computes a total over paths has a
+"value function," and it's the adjoint of the program that computes the total.
+For example, the backward algorithm for HMMs and the outside algorithm for
+grammars are backprop applied to the forward and inside algorithms
+([Eisner, 2016](https://www.cs.jhu.edu/~jason/papers/eisner.spnlp16.pdf)).
+
+**Function approximation.** Restricting the multipliers to a linear family,
+$\lambda = \Phi w$, gives the approximate linear programming approach to
+dynamic programming
+([de Farias and Van Roy, 2003](https://doi.org/10.1287/opre.51.6.850.24925)).
+More generally, a learned critic is a learned *approximation of the
+multipliers*. The analogy also runs in the other direction: approximating
+adjoints in backprop with a learned function is what "synthetic gradients" do
+([Jaderberg et al., 2017](https://arxiv.org/abs/1608.05343)). I suspect that
+the two literatures have more to teach each other.
+
+
+### Other Methods for Optimization?
+
+As with backprop, nothing forces us to use the block-coordinate strategy. The
+Lagrangian of the linear program is a saddle-point problem,
+$\max_{\mu \ge 0} \min_\lambda \mathcal{L}(\mu, \lambda)$, and we can attack it
+with any saddle-point method, e.g., gradient descent–ascent, extragradient, or
+ADMM. This gives a game-theoretic view of actor–critic methods, in which a
+"weighted actor" $\mu$ plays against a "dual critic" $\lambda$, with no
+separate policy-evaluation phase. Dai et al.
+([2018a](https://arxiv.org/abs/1712.10282), [2018b](https://arxiv.org/abs/1712.10285))
+develop algorithms along these lines, and
+[Nachum and Dai (2020)](https://arxiv.org/abs/2001.01866) survey the broader
+family of duality-based methods for RL.
+
+A word of caution: the naive versions of these saddle-point methods that I
+tried converged far more slowly than policy iteration on small tabular
+problems. Saddle-point problems are less forgiving than minimization, and
+exact policy evaluation is a really good block-coordinate step when you can
+afford it. The interesting cases are the ones where you can't.
+
+
+## Summary
+
+The value function does not have to be introduced as a definition.
+
+* It's a vector of Lagrange multipliers, one for each balance equation in a
+  formulation of policy search where the occupancy measure is an intermediate
+  variable.
+
+* The Bellman equation is the condition $\nabla_\delta \mathcal{L} = 0$, and
+  policy evaluation is the backward pass. The forward and backward passes are
+  linear systems with transposed matrices, because the constraints are cyclic.
+
+* The policy gradient theorem is what you get from the Lagrangian's gradient
+  with respect to the inputs, exactly as in backprop.
+
+* The optimal value function is the solution of the dual linear program, the
+  advantage is the (negated) dual slack, and policy iteration is a
+  block-coordinate method for the Lagrangian.
+
+<!-- TODO: figure? e.g., a side-by-side diagram of the program/adjoint for
+backprop and for the MDP (forward: P_π^T, backward: P_π). -->
+
+
+## Further Reading
+
+The linear programming formulation of MDPs is old, and its dual is in every
+operations research textbook. What I think is underappreciated is that the dual
+variables are the *same* value functions that the rest of RL uses for
+everything else.
+
+> Alan S. Manne. (1960)
+> Linear Programming and Sequential Decisions. *Management Science*, 6(3), 259–267.
+
+> Martin L. Puterman. (1994)
+> *Markov Decision Processes: Discrete Stochastic Dynamic Programming.* Chapter 6.
+
+Wang et al. study the primal side of this story in depth, developing dynamic
+programming algorithms that work with occupancy measures instead of value
+functions.
+
+> Tao Wang, Daniel Lizotte, Michael Bowling, and Dale Schuurmans. (2008)
+> [Dual Representations for Dynamic Programming](https://webdocs.cs.ualberta.ca/~dale/papers/dualdp.pdf).
+
+In continuous-time optimal control, the analogous story is Pontryagin's
+maximum principle, where the multipliers are called *costates*. Ben Recht has a
+great post on the connection to backprop.
+
+> Ben Recht. (2016)
+> [Mates of Costate](http://www.argmin.net/2016/05/18/mates-of-costate/).
+
+And, of course, the prequel.
+
+> Tim Vieira. (2017)
+> [Backprop Is Not Just the Chain Rule](https://timvieira.github.io/blog/backprop-is-not-just-the-chain-rule/).
+
+
+## Code
+
+I have coded up and tested every claim in this post. The code only needs numpy
+and scipy:
+[test_value_functions.py](/blog/downloads/value-functions/test_value_functions.py).
+Here's the heart of it: the Lagrangian's gradients, and the check that the
+gradient with respect to the policy, at the solutions of the forward and
+backward passes, is the policy gradient.
+
+```python
+def grad_L(self, pi, delta, lam):
+    "Gradients of the Lagrangian with respect to (pi, delta, lambda)."
+    γ = self.gamma
+    Qlam = self.r + γ * self.P @ lam                  # one-step lookahead with lambda
+    d_pi = delta[:, None] * Qlam                      # the input "adjoint"
+    d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = V_pi     (backward pass)
+    d_lam = self.constraint(pi, delta)                # = 0  <=>  delta = delta_pi (forward pass)
+    return d_pi, d_delta, d_lam
+
+def test_policy_gradient_theorem():
+    "At delta = delta_pi and lambda = V_pi:  dJ/dpi(a|s) = dL/dpi(a|s) = delta_pi(s) Q_pi(s,a)."
+    M = MDP()
+    pi = M.random_policy()
+    d, V = M.occupancy(pi), M.V(pi)
+    d_pi = M.grad_L(pi, d, V)[0]
+    assert np.allclose(d_pi, d[:, None] * M.Q(pi))
+    assert np.allclose(d_pi, fd_grad(M.J, pi), atol=1e-8)      # the total derivative of J
+```
