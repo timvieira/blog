@@ -76,9 +76,9 @@ the advantage $A_\pi(s,a) = Q_\pi(s,a) - V_\pi(s)$. Then come the theorems:
 the policy gradient theorem, policy improvement, the linear programming
 formulation, ... each with its own proof and its own bag of tricks.
 
-The value function is presented as a *definition* that turns out to be useful.
-Why it's useful is something you're supposed to absorb by osmosis. Let's see
-where it comes from instead.
+The value function is presented as a *definition* that turns out to be useful,
+and each of these results is proved with its own argument. Let's see where the
+value function comes from instead, and why it keeps showing up.
 
 
 ## Value Functions by the Method of Lagrange Multipliers
