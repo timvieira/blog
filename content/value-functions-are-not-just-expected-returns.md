@@ -4,6 +4,8 @@ status: draft
 comments: true
 tags: RL, Lagrange-multipliers, optimization, linear-programming, implicit-function-theorem, gradient
 
+<div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 16px; margin-bottom: 1.5em; border-radius: 4px; font-size: 0.95em;"><p style="margin: 0;"><strong>Draft</strong> — This article is a work in progress. Content may change.</p></div>
+
 Almost everyone I know says that "the value function is just the expected
 return." Although that's *basically true*, there are some subtle and beautiful
 things about value functions that will not be appreciated with this
