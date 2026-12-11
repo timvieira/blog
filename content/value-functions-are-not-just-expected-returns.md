@@ -6,27 +6,30 @@ tags: RL, Lagrange-multipliers, optimization, linear-programming, implicit-funct
 
 <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 16px; margin-bottom: 1.5em; border-radius: 4px; font-size: 0.95em;"><p style="margin: 0;"><strong>Draft</strong> — This article is a work in progress. Content may change.</p></div>
 
-Almost everyone I know says that "the value function is just the expected
-return." Although that's *basically true*, there are some subtle and beautiful
-things about value functions that will not be appreciated with this
-*dismissive* attitude.
+The value function is usually introduced as an expected return: $V_\pi(s)$ is
+the expected discounted reward of following the policy $\pi$ from state $s$.
+That's a perfectly good definition, but it isn't the only way to arrive at the
+value function, and the other way explains quite a bit.
 
-Here are some facts that most people who work in reinforcement learning don't
-know, or at least don't see as one fact:
+In this post, I'll show how value functions arise as
+[Lagrange multipliers](https://en.wikipedia.org/wiki/Lagrange_multiplier) when
+we write policy optimization as a constrained optimization problem. Several
+standard results then come out of the same calculation:
 
-* The value function $V_\pi$ is a vector of
-  [Lagrange multipliers](https://en.wikipedia.org/wiki/Lagrange_multiplier).
-  Policy evaluation is the "backward pass" for the problem of optimizing the
+* Policy evaluation is the "backward pass" for the problem of optimizing the
   policy.
 
-* The policy gradient theorem is not a separate theorem: it falls out of the
-  same Lagrangian in one line.
+* The policy gradient theorem falls out of the same Lagrangian in a few lines.
 
 * The optimal value function $V^*$ is the solution to the *dual* of a linear
   program over state–action frequencies, and the (negated) advantage function
   is the slack in the dual's constraints.
 
 * Policy iteration is block-coordinate ascent on the Lagrangian.
+
+None of these facts is new on its own (the linear programming view goes back
+to Manne, 1960), but I don't often see them presented together, as
+consequences of one idea.
 
 This post is a sequel to
 [Backprop Is Not Just the Chain Rule](https://timvieira.github.io/blog/backprop-is-not-just-the-chain-rule/).
