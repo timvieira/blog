@@ -65,7 +65,7 @@ class MDP:
         "Gradients of the Lagrangian with respect to (pi, delta, lambda)."
         γ = self.gamma
         Qlam = self.r + γ * self.P @ lam                  # one-step lookahead with lambda
-        d_pi = delta[:, None] * Qlam                      # the input "adjoint"
+        d_pi = delta[:, None] * Qlam                      # the gradient for the policy
         d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = V_pi     (backward pass)
         d_lam = self.constraint(pi, delta)                # = 0  <=>  delta = delta_pi (forward pass)
         return d_pi, d_delta, d_lam
@@ -135,6 +135,18 @@ def test_occupancy_and_utility():
         assert np.isclose(M.J(pi), (1 - M.gamma) * M.p0 @ M.V(pi))
 
 
+def test_occupancy_series():
+    """delta(s) = (1-γ) sum_t γ^t Pr[s_t = s]: the series agrees with the linear solve."""
+    M = MDP()
+    pi = M.random_policy()
+    γ, P = M.gamma, M.P_pi(pi)
+    d, p_t = np.zeros(M.S), M.p0.copy()      # p_t = distribution of s_t
+    for t in range(2000):
+        d += (1 - γ) * γ**t * p_t
+        p_t = p_t @ P
+    assert np.allclose(d, M.occupancy(pi))
+
+
 def test_lagrangian_gradients():
     "The hand-derived gradients of the Lagrangian match finite differences."
     M = MDP()
@@ -145,6 +157,24 @@ def test_lagrangian_gradients():
     assert np.allclose(d_pi,    fd_grad(lambda x: M.L(x, d, lam), pi),  atol=1e-8)
     assert np.allclose(d_delta, fd_grad(lambda x: M.L(pi, x, lam), d),  atol=1e-8)
     assert np.allclose(d_lam,   fd_grad(lambda x: M.L(pi, d, x), lam),  atol=1e-8)
+
+
+def test_vector_form():
+    """For a fixed policy:  L(delta, lam) = delta . r_pi + lam . (b + γ P_pi^T delta - delta),
+    with gradients  b + γ P_pi^T delta - delta  (forward)  and  r_pi + γ P_pi lam - lam  (backward),
+    and both passes are linear solves with transposed matrices."""
+    M = MDP()
+    γ = M.gamma
+    pi = M.random_policy()
+    P, r, b, I = M.P_pi(pi), M.r_pi(pi), (1 - γ) * M.p0, np.eye(M.S)
+    d = M.rng.uniform(0, 1, M.S)
+    lam = M.rng.normal(size=M.S)
+    Lvec = lambda d_, l_: d_ @ r + l_ @ (b + γ * P.T @ d_ - d_)
+    assert np.isclose(Lvec(d, lam), M.L(pi, d, lam))                       # same Lagrangian
+    assert np.allclose(fd_grad(lambda x: Lvec(d, x), lam), b + γ * P.T @ d - d, atol=1e-8)
+    assert np.allclose(fd_grad(lambda x: Lvec(x, lam), d), r + γ * P @ lam - lam, atol=1e-8)
+    assert np.allclose(np.linalg.solve(I - γ * P.T, b), M.occupancy(pi))   # forward pass
+    assert np.allclose(np.linalg.solve(I - γ * P, r), M.V(pi))             # backward pass
 
 
 def test_forward_pass_is_occupancy():
