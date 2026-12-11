@@ -105,14 +105,13 @@ solution to the *balance equations*: probability mass in state $s'$ either
 started there, or flowed in from somewhere else.
 
 Here's our program, written as a constrained optimization problem, just like in
-the backprop post:
+the backprop post, with one balance constraint for each state $s'$:
 
 $$
 \begin{align*}
 \underset{\pi}{\text{argmax}}\ & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
 \text{s.t.} \quad
 \delta(s') &= (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a)
-\quad\text{for all } s' \in \mathcal{S}
 \end{align*}
 $$
 
@@ -137,9 +136,8 @@ Attach a multiplier $\lambda(s')$ to each balance equation. Writing $b(s') =
 
 $$
 \begin{align*}
-\mathcal{L}(\pi, \delta, \lambda)
-= & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
-& + \sum_{s'} \lambda(s') \left( b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) - \delta(s') \right).
+& \mathcal{L}(\pi, \delta, \lambda) = \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
+& \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) - \delta(s') \Big).
 \end{align*}
 $$
 
@@ -166,7 +164,7 @@ intermediate variables to zero tells us what to do with the multipliers.
 $$
 \begin{align*}
 0 &= \nabla_{\! \delta(s)} \mathcal{L} \\
-&= \sum_a \pi(a \mid s)\, r(s,a) + \gamma \sum_{s'} \lambda(s') \sum_a \pi(a \mid s)\, p(s' \mid s,a) - \lambda(s) \\
+&= \sum_a \pi(a \mid s) \Big( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \Big) - \lambda(s) \\
 &\Updownarrow \\
 \lambda(s) &= \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \right)
 \end{align*}
@@ -245,8 +243,11 @@ assembled from the multipliers of the downstream constraints.
 For a parameterized policy $\pi_\theta$, the chain rule finishes the job,
 
 $$
-\nabla_\theta J = \sum_{s,a} \delta_\pi(s)\, Q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s)
-= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right],
+\begin{align*}
+\nabla_\theta J
+&= \sum_{s,a} \delta_\pi(s)\, Q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s) \\
+&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right],
+\end{align*}
 $$
 
 which is the usual
@@ -309,7 +310,7 @@ $$
 \begin{align*}
 \underset{\mu \ge 0}{\text{max}}\ & \sum_{s,a} \mu(s,a)\, r(s,a) \\
 \text{s.t.} \quad
-\sum_a \mu(s',a) &= b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \quad\text{for all } s' \in \mathcal{S}
+\sum_a \mu(s',a) &= b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \quad \forall s' 
 \end{align*}
 $$
 
@@ -322,10 +323,9 @@ equations, as before, and $\eta(s,a) \ge 0$ for the nonnegativity constraints,
 
 $$
 \begin{align*}
-\mathcal{L}(\mu, \lambda, \eta)
-= & \sum_{s,a} \mu(s,a)\, r(s,a) \\
-& + \sum_{s'} \lambda(s') \left( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) - \sum_a \mu(s',a) \right) \\
-& + \sum_{s,a} \eta(s,a)\, \mu(s,a).
+& \mathcal{L}(\mu, \lambda, \eta) = \sum_{s,a} \mu(s,a)\, r(s,a) \\
+& \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) - \sum_a \mu(s',a) \Big) \\
+& \quad + \sum_{s,a} \eta(s,a)\, \mu(s,a).
 \end{align*}
 $$
 
@@ -342,7 +342,7 @@ $$
 \begin{align*}
 \underset{\lambda}{\text{min}}\ & \sum_{s} b(s)\, \lambda(s) \\
 \text{s.t.} \quad
-\lambda(s) &\ge r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \quad\text{for all } s \in \mathcal{S}, a \in \mathcal{A}
+\lambda(s) &\ge r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \quad \forall s, a
 \end{align*}
 $$
 
