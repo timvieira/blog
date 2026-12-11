@@ -180,6 +180,16 @@ along transitions ($P_\pi^\top$), and the backward pass pulls credit backward
 along the same transitions ($P_\pi$). That's the same relationship that holds
 between a program and its adjoint program in backprop.
 
+<center>
+<img src="/blog/images/value-functions-forward-backward.svg" alt="Side-by-side diagram: in backprop, values flow forward through an acyclic graph from the input x to the output f, and adjoints flow backward from f to x. In policy evaluation, probability mass flows forward along the transitions of a cyclic graph of states, and credit flows backward along the same transitions, reversed." style="max-width: 100%;"/>
+</center>
+
+| | Backprop | Policy evaluation |
+|---|---|---|
+| forward pass | $z_i = f_i(z_{\alpha(i)})$ | $\delta_\pi = b + \gamma P_\pi^\top \delta_\pi$ |
+| backward pass | $\lambda_j = \sum_{i \in \beta(j)} \lambda_i \frac{\partial f_i}{\partial z_j}$ | $V_\pi = r_\pi + \gamma P_\pi V_\pi$ |
+| gradient for the inputs | $\nabla_{\! \boldsymbol{x}} f = \boldsymbol{\lambda}_{1:d}$ | $\frac{\partial J}{\partial \pi(a \mid s)} = \delta_\pi(s)\, Q_\pi(s,a)$ |
+
 Also notice what's missing: $\delta$ dropped out. The Lagrangian is linear in
 $\delta$, so the multipliers don't depend on where the policy actually goes. We
 can evaluate a policy in states that it never visits. That's why the value
@@ -504,9 +514,6 @@ The value function does not have to be introduced as a definition.
 * The optimal value function is the solution of the dual linear program, the
   advantage is the (negated) dual slack, and policy iteration is a
   block-coordinate method for the Lagrangian.
-
-<!-- TODO: figure? e.g., a side-by-side diagram of the program/adjoint for
-backprop and for the MDP (forward: P_π^T, backward: P_π). -->
 
 
 ## Further Reading
