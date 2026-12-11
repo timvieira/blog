@@ -257,6 +257,23 @@ def test_render_markdown_inside_details_after_summary():
     assert "**" not in html and "](" not in html
 
 
+def test_render_markdown_theorem_block_keeps_proof_inside_details():
+    html = build.render_markdown(
+        '<div class="theorem" markdown="1">\n\n'
+        '**Proposition:** For any $x_1$,\n\n$$\na_1 = b_1\n$$\n\n'
+        '<details class="derivation" markdown="1">\n<summary>Proof</summary>\n\n'
+        'Since *this*, [a link](https://example.com/) and $c_1$.\n\n'
+        '$$\nd_1 = e_1\n$$\n\n</details>\n\n</div>\n\nAfter.\n'
+    )
+    details = html[html.index("<details"):html.index("</details>")]
+    assert "<summary>Proof</summary>" in details
+    assert "<em>this</em>" in details and '<a href="https://example.com/">a link</a>' in details
+    assert "$c_1$" in details and "d_1 = e_1" in details           # math restored, inside
+    assert html.index("</details>") < html.index("</div>") < html.index("After.")
+    assert "<strong>Proposition:</strong>" in html and "$x_1$" in html
+    assert "PLACEHOLDER" not in html and "\x00" not in html
+
+
 def test_process_post_keeps_blog_urls_absolute_in_satellite_builds(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "CONTENT_DIR", tmp_path)
     monkeypatch.setattr(build, "SELF_URLS", [])     # as set by blog.py

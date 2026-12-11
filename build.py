@@ -313,16 +313,58 @@ def _restore_mermaid(html, mermaid_blocks):
     return html
 
 
+def _protect_theorem_blocks(body):
+    """Render each <div class="theorem" markdown="1"> block as a whole, and set it aside.
+
+    A theorem block nests <details class="derivation" markdown="1"> for its proof.
+    _render_md_in_html_blocks would pair the theorem's <div> with the first closing
+    block tag inside it (the proof's </summary>), which pushes the proof out of its
+    <details>.  Python-Markdown's md_in_html (part of "extra") handles the nesting,
+    so we render the whole block with it and restore it after the main pass.
+    """
+    blocks = []
+    opener = re.compile(r'<div class="theorem" markdown="1">')
+    out, pos = [], 0
+    while True:
+        m = opener.search(body, pos)
+        if not m:
+            break
+        # find the matching </div>, allowing nested <div>s
+        depth, i = 0, m.start()
+        for t in re.finditer(r'<div\b[^>]*>|</div>', body[m.start():]):
+            depth += 1 if t.group(0) != '</div>' else -1
+            if depth == 0:
+                i = m.start() + t.end()
+                break
+        else:
+            break   # unbalanced: leave the rest to the usual passes
+        out.append(body[pos:m.start()])
+        blocks.append(_markdown().convert(body[m.start():i]))
+        out.append(f"\n\nTHEOREM_PLACEHOLDER_{len(blocks) - 1}\n\n")
+        pos = i
+    out.append(body[pos:])
+    return "".join(out), blocks
+
+
+def _restore_theorem_blocks(html, blocks):
+    for i, block in enumerate(blocks):
+        html = html.replace(f"<p>THEOREM_PLACEHOLDER_{i}</p>", block)
+        html = html.replace(f"THEOREM_PLACEHOLDER_{i}", block)
+    return html
+
+
 def render_markdown(body):
     """Render markdown string to HTML with math-friendly settings."""
     body = _convert_sidenotes(body)
     body = _convert_simple_footnotes(body)
     body, placeholders = _protect_math(body)
     body, mermaid_blocks = _protect_mermaid(body)
+    body, theorem_blocks = _protect_theorem_blocks(body)
     body = _render_md_in_html_blocks(body)
     body = _render_details_bodies(body)
     html = _markdown().convert(body)
     html = _restore_mermaid(html, mermaid_blocks)
+    html = _restore_theorem_blocks(html, theorem_blocks)
     html = _restore_math(html, placeholders)
     return html
 
