@@ -429,6 +429,35 @@ $\mu^*(s,a) > 0$ only where $Q^*(s,a) = V^*(s)$.
 If some states have $p_0(s) = 0$, the dual solution need not be unique, but
 $V^*$ is still one of its solutions.
 
+**A picture.** With two states, every candidate value function is a point in
+the plane, so we can see both programs at once. The figure below uses a
+two-state, two-action MDP from Dadashi et al. (2019). The gray region is the
+*value polytope*: the set of $V_\pi$ over all stochastic policies $\pi$.
+The blue region is the dual feasible set, $\lambda \ge r + \gamma P \lambda$.
+Each of the four lines is one dual constraint, labeled by its state-action
+pair.
+
+The two regions touch at exactly one point, the star, $V^*$. Every value
+function is below it and every feasible multiplier is above it, which is weak
+duality in coordinates: $J(\pi) = b^\top V_\pi \le b^\top V^* \le b^\top
+\lambda$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_value_polytope_and_dual_region" title="test_value_polytope_and_dual_region" class="verified" target="_blank">✓</a>
+The dotted line is the level set $b^\top \lambda = J^*$: it supports both
+regions at $V^*$, and that is strong duality. The two regions also share their
+walls. Dadashi et al. showed that policies that agree in every state but one
+trace out a line segment. In fact, a policy that always plays $a$ in state $s$
+has its value function on the line where the dual constraint for $(s, a)$
+holds with equality: the constraint is tight because $V_\pi(s) = Q_\pi(s,a)$.
+At $V^*$, the tight lines are the actions the optimal policy takes and the
+loose ones have slack $\eta^* = -A^* > 0$, which is complementary slackness.
+
+Hover over (or tap) a line to see its constraint and its edge of the polytope.
+Move the sliders to change the policy, drag the diamond to move $\lambda$
+around, or run policy iteration, which hops between corners of the polytope
+until it reaches $V^*$.
+
+<div id="vf-polytope"><img src="/blog/images/value-functions-polytope.png" alt="The value polytope and the dual feasible region of a two-state MDP" style="max-width:100%"></div>
+<script src="/blog/downloads/value-functions/polytope.js"></script>
+
 So, the optimal value function is not just the expected return of the optimal
 policy. It's the vector of prices on the balance constraints. The Bellman
 optimality equation is not just a recursive identity. It's dual feasibility
@@ -566,6 +595,12 @@ functions.
 
 > Tao Wang, Daniel Lizotte, Michael Bowling, and Dale Schuurmans. (2008)
 > [Dual Representations for Dynamic Programming](https://webdocs.cs.ualberta.ca/~dale/papers/dualdp.pdf).
+
+The value polytope in the figure, and the fact that its walls are made of
+line segments, are from Dadashi et al.
+
+> Robert Dadashi, Adrien Ali Taïga, Nicolas Le Roux, Dale Schuurmans, and Marc G. Bellemare. (2019)
+> [The Value Function Polytope in Reinforcement Learning](https://arxiv.org/abs/1901.11524). *ICML*.
 
 In continuous-time optimal control, the analogous story is Pontryagin's
 maximum principle, where the multipliers are called *costates*. Ben Recht has a

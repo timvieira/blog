@@ -282,6 +282,39 @@ def test_lp_multipliers_are_optimal_values():
     assert np.allclose(solve_dual_lp(M).x, V_star, atol=1e-8)
 
 
+def test_value_polytope_and_dual_region():
+    """The two-state MDP in the figure (example (d) of Dadashi et al., 2019).  Every V_pi lies
+    below V*, every feasible lambda lies above it, and they meet only at V*.  A policy that
+    always plays a in s has V_pi on the line where constraint (s, a) holds with equality."""
+    M = MDP(S=2, A=2)
+    M.P = np.array([[0.7, 0.3], [0.99, 0.01], [0.2, 0.8], [0.99, 0.01]]).reshape(2, 2, 2)
+    M.r = np.array([-0.45, -0.1, 0.5, 0.5]).reshape(2, 2)
+    M.p0 = np.ones(2) / 2
+    γ, b = M.gamma, (1 - M.gamma) * M.p0
+    V_star = M.value_iteration()
+    slack = lambda lam: lam[:, None] - (M.r + γ * M.P @ lam)    # eta(s, a); >= 0 iff feasible
+
+    rng = np.random.default_rng(0)
+    for _ in range(500):
+        p = rng.uniform(size=2)
+        pi = np.stack([p, 1 - p], axis=1)                         # pi[s] = (pi(a1|s), pi(a2|s))
+        V = M.V(pi)
+        assert np.all(V <= V_star + 1e-12)                        # the polytope is below V*
+        assert b @ V <= b @ V_star + 1e-12                        # J(pi) <= J*
+        for s in range(2):                                        # the line theorem
+            for a in range(2):
+                pi_sa = pi.copy(); pi_sa[s] = np.eye(2)[a]
+                assert np.isclose(slack(M.V(pi_sa))[s, a], 0)
+
+        lam = V_star + rng.uniform(-1, 1, size=2)
+        if np.all(slack(lam) >= 0):                               # dual feasible
+            assert np.all(lam >= V_star - 1e-12) and b @ lam >= b @ V_star - 1e-12
+
+    assert np.all(slack(V_star) >= -1e-12)                        # V* is feasible
+    assert np.allclose(np.isclose(slack(V_star), 0, atol=1e-10).sum(axis=1), 1)   # one tight line per state
+    assert np.allclose(solve_dual_lp(M).x, V_star, atol=1e-8)
+
+
 def test_kkt_at_optimum():
     """The LP's Lagrangian  L(mu, lam, eta) = sum mu r + lam . (b + γ P^T mu - sum_a mu) + sum eta mu
     has dL/dmu(s,a) = Q_lam(s,a) - lam(s) + eta(s,a).  At mu* = delta_{pi*} pi*, lam = V*,
