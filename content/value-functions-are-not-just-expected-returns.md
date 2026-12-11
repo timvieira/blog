@@ -45,7 +45,7 @@ example.
 and hovering over it shows the name of the test.
 
 
-### Value Functions $\ne$ What You Learned in RL 101
+### The Usual Story
 
 Let $\langle \mathcal{S}, \mathcal{A}, p_0, p, r, \gamma \rangle$ be a Markov
 decision process with finitely many states $\mathcal{S}$ and actions
