@@ -66,7 +66,7 @@ class MDP:
         γ = self.gamma
         Qlam = self.r + γ * self.P @ lam                  # one-step lookahead with lambda
         d_pi = delta[:, None] * Qlam                      # the gradient for the policy
-        d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = V_pi     (backward pass)
+        d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = v_pi     (backward pass)
         d_lam = self.constraint(pi, delta)                # = 0  <=>  delta = delta_pi (forward pass)
         return d_pi, d_delta, d_lam
 
@@ -252,7 +252,7 @@ def test_backward_pass_is_policy_evaluation():
 
 
 def test_policy_gradient_theorem():
-    "At delta = delta_pi and lambda = V_pi:  dJ/dpi(a|s) = dL/dpi(a|s) = delta_pi(s) Q_pi(s,a)."
+    "At delta = delta_pi and lambda = v_pi:  total dJ_pi/dpi(a|s) = partial dL/dpi(a|s) = delta_pi(s) q_pi(s,a)."
     M = MDP()
     pi = M.random_policy()
     d, V = M.occupancy(pi), M.V(pi)

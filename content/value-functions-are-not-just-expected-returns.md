@@ -6,7 +6,7 @@ tags: RL, Lagrange-multipliers, optimization, linear-programming, implicit-funct
 
 <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 16px; margin-bottom: 1.5em; border-radius: 4px; font-size: 0.95em;"><p style="margin: 0;"><strong>Draft</strong> — This article is a work in progress. Content may change.</p></div>
 
-The value function is usually introduced as an expected return: $V_\pi(s)$ is
+The value function is usually introduced as an expected return: $v_\pi(s)$ is
 the expected discounted reward of following the policy $\pi$ from state $s$.
 That's a perfectly good definition, but it isn't the only way to arrive at the
 value function, and the other way explains quite a bit.
@@ -43,32 +43,31 @@ initial-state distribution $p_0(s)$, transition probabilities $p(s' \mid s,
 a)$, rewards $r(s,a)$, and a discount factor $0 \le \gamma < 1$. A policy
 $\pi(a \mid s)$ picks actions, and we want the policy with the largest
 (normalized<footnote>The factor $(1-\gamma)$ makes the weights
-$(1-\gamma)\gamma^t$ sum to one, so $J$ is a weighted *average* of rewards, on
+$(1-\gamma)\gamma^t$ sum to one, so $J_\pi$ is a weighted *average* of rewards, on
 the same scale as $r$. It doesn't change which policy is best.</footnote>)
 discounted return,
 
 $$
-J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right]
+J_\pi = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right]
 $$
 
 where $s_0 \sim p_0$, $a_t \sim \pi(\cdot \mid s_t)$, and $s_{t+1} \sim
 p(\cdot \mid s_t, a_t)$.
 
-The usual story introduces the value function $V_\pi(s)$ as the expected
+The usual story introduces the value function $v_\pi(s)$ as the expected
 return starting from state $s$, shows that it satisfies the Bellman equation,
 
 $$
-V_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, V_\pi(s') \right)
+v_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, v_\pi(s') \right)
 $$
 
-and defines
+and defines the action value
 
 $$
-\begin{align*}
-Q_\pi(s,a) &= r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, V_\pi(s') \\
-A_\pi(s,a) &= Q_\pi(s,a) - V_\pi(s)
-\end{align*}
+q_\pi(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, v_\pi(s')
 $$
+
+and the advantage, $q_\pi(s,a) - v_\pi(s)$.
 
 Then come the theorems:
 the policy gradient theorem, policy improvement, the linear programming
@@ -80,7 +79,7 @@ Let's see where it comes from instead, and why it keeps showing up.
 
 ## Value Functions by the Method of Lagrange Multipliers
 
-If we were writing *a program* to compute $J(\pi)$, we wouldn't simulate
+If we were writing *a program* to compute $J_\pi$, we wouldn't simulate
 infinitely long trajectories. We'd compute how often the policy visits each
 state, and average the rewards under that distribution. Vectors and matrices
 make this compact: a bold lowercase letter is a vector with one entry per
@@ -111,49 +110,52 @@ def J(π):                                      # arrays π[s,a], r[s,a], p[s,a,
 
 This program is tested.<a href="/blog/downloads/value-functions/test_value_functions.py#test_program_for_J" title="test_program_for_J" class="verified" target="_blank">✓</a>
 
-In math, $J(\pi) = \boldsymbol{\delta}^\top \mathbf{r}_\pi$, where
-$\boldsymbol{\delta}$ is the unique solution to the *balance
-equations*, written, as usual for distributions, with $\boldsymbol{\delta}$ as a
+In math, $J_\pi = \boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$, where
+$\boldsymbol{\delta}_\pi$ is the unique solution to the *balance
+equations*, written, as usual for distributions, with $\boldsymbol{\delta}_\pi$ as a
 row vector that multiplies $\mathbf{P}_\pi$ from the left,<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
 
 $$
-\boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
+\boldsymbol{\delta}_\pi^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}_\pi^\top \mathbf{P}_\pi
 $$
 
-The vector $\boldsymbol{\delta}$ is called the (discounted) *occupancy
+The vector $\boldsymbol{\delta}_\pi$ is called the (discounted) *occupancy
 measure*. Read the balance equations one entry at a time,
 
 $$
-\delta(s') = b(s') + \gamma \sum_s \delta(s)\, P_\pi(s, s')
+\delta_\pi(s') = b(s') + \gamma \sum_s \delta_\pi(s)\, P_\pi(s, s')
 $$
 
 and they say that the probability mass in state $s'$ either arrived by a
 restart, $b(s') = (1-\gamma)\, p_0(s')$, or flowed in along a transition
-(possibly from $s'$ itself). The restart is literal: $\boldsymbol{\delta}$ is
+(possibly from $s'$ itself). The restart is literal: $\boldsymbol{\delta}_\pi$ is
 the stationary distribution of the process that, at every step, jumps to a
 fresh state $s \sim p_0$ with probability $1-\gamma$, and otherwise follows
 $\pi$ and $p$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>Equivalently,
-$\delta(s) = (1-\gamma) \sum_{t=0}^\infty \gamma^t \Pr[s_t = s]$: a visit at time
+$\delta_\pi(s) = (1-\gamma) \sum_{t=0}^\infty \gamma^t \Pr[s_t = s]$: a visit at time
 $t$ counts $\gamma^t$, and the factor $(1-\gamma)$ makes the weights sum to
 one.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_series" title="test_occupancy_series" class="verified" target="_blank">✓</a> Summing the balance equations over $s'$
-gives the same normalization: the total mass $m = \sum_s \delta(s)$ satisfies
+gives the same normalization: the total mass $m = \sum_s \delta_\pi(s)$ satisfies
 $m = (1-\gamma) + \gamma m$, so $m = 1$, and we never need to add a sum-to-one
 constraint (but see the average-reward case
 <a href="#vf-generalizations">below</a>). A related reading *ends* the episode
 with probability $1-\gamma$ at each step, e.g., by moving to an absorbing state
-with zero reward. Then $\delta(s)$ is $(1-\gamma)$ times the expected number of
+with zero reward. Then $\delta_\pi(s)$ is $(1-\gamma)$ times the expected number of
 visits to $s$ before the episode ends. That is *not* the stationary
 distribution of the chain with the absorbing state, which puts all its mass on
 the absorbing state, so the restart version is the one to keep in
 mind.</footnote>
 
 Putting the two pieces together gives policy optimization as a constrained
-optimization problem, where the policy enters through $\mathbf{r}_\pi$ and
-$\mathbf{P}_\pi$:
+optimization problem. Its objective is $J(\pi, \boldsymbol{\delta}) =
+\boldsymbol{\delta}^\top \mathbf{r}_\pi$, a function of the policy and of a
+free vector $\boldsymbol{\delta}$ that the constraints pin to
+$\boldsymbol{\delta}_\pi$; the policy enters through $\mathbf{r}_\pi$ and
+$\mathbf{P}_\pi$.
 
 $$
 \begin{align*}
-\underset{\pi}{\text{argmax}}\ & \boldsymbol{\delta}^\top \mathbf{r}_\pi \\
+\underset{\pi}{\text{argmax}}\ & J(\pi, \boldsymbol{\delta}) \\
 \text{s.t.} \quad
 \boldsymbol{\delta}^\top &= \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
 \end{align*}
@@ -168,10 +170,27 @@ The variables fall into three categories:
   other states), so computing $\boldsymbol{\delta}$ takes a linear solve rather
   than a single sweep.
 
-* **output variable**: the expected reward under $\boldsymbol{\delta}$ and $\pi$.
+* **output variable** ($J$): the expected reward under $\boldsymbol{\delta}$ and $\pi$.
 
 (We also need $\pi(\cdot \mid s)$ to be a distribution. I'll ignore that
 constraint until the policy needs optimizing.)
+
+**Notation.** The notation keeps the program's variables apart from the values
+they take once the constraints are solved.
+
+* Bare symbols are free variables of the program: $\pi$,
+  $\boldsymbol{\delta}$, the multipliers $\boldsymbol{\lambda}$, and the
+  objective $J(\pi, \boldsymbol{\delta})$.
+
+* A subscript $\pi$ marks a quantity that the policy determines, either
+  directly, like $\mathbf{r}_\pi$ and $\mathbf{P}_\pi$, or by solving the
+  constraints, like $\boldsymbol{\delta}_\pi$ and the return $J_\pi =
+  J(\pi, \boldsymbol{\delta}_\pi)$. A star marks the optimum, as in $\pi^*$
+  and $J^*$.
+
+* $\mathrm{d}$ is a total derivative, which follows a change through the
+  solved quantities. $\partial$ and $\nabla$ are partial derivatives, which
+  hold the other free variables fixed.
 
 #### The Lagrangian
 
@@ -200,8 +219,8 @@ $$
 \end{align*}
 $$
 
-So $\boldsymbol{\delta}$ must be the occupancy measure of $\pi$, which we'll call
-$\boldsymbol{\delta}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_forward_pass_is_occupancy" title="test_forward_pass_is_occupancy" class="verified" target="_blank">✓</a>
+So $\boldsymbol{\delta}$ must be the occupancy measure,
+$\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_forward_pass_is_occupancy" title="test_forward_pass_is_occupancy" class="verified" target="_blank">✓</a>
 This is the *forward pass*: it computes the intermediate variables from the
 inputs.
 
@@ -226,8 +245,8 @@ $$
 $$
 
 *Key observation*: This equation should look very familiar. It is
-*exactly* the Bellman equation! Its unique solution is $\boldsymbol{\lambda} =
-\mathbf{v}_\pi$, the vector of values $V_\pi(s)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_backward_pass_is_policy_evaluation" title="test_backward_pass_is_policy_evaluation" class="verified" target="_blank">✓</a>
+*exactly* the Bellman equation! Its unique solution is $\boldsymbol{\lambda}_\pi =
+\mathbf{v}_\pi$, the vector of values $v_\pi(s)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_backward_pass_is_policy_evaluation" title="test_backward_pass_is_policy_evaluation" class="verified" target="_blank">✓</a>
 Policy evaluation is the *backward pass*: it propagates credit from the rewards
 back to the states that lead to them.
 
@@ -240,7 +259,7 @@ $\gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \boldsymbol{\lambda}$. In
 fact, the two passes are the two ways to group one product,
 
 $$
-J(\pi) = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
+J_\pi = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
 $$
 
 Grouping the left pair first gives $\boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$
@@ -262,41 +281,50 @@ $$
 $$
 
 which, once the forward and backward passes have set $\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$ and
-$\boldsymbol{\lambda} = \mathbf{v}_\pi$, is $\delta_\pi(s)\, Q_\pi(s,a)$. Better yet, at that point,
-the gradient of the Lagrangian is the gradient of the function that we actually
-care about:
+$\boldsymbol{\lambda} = \mathbf{v}_\pi$, is $\delta_\pi(s)\, q_\pi(s,a)$. Better yet, at that point,
+it's also the derivative of the return, and it's worth being precise about
+which derivative. The policy moves the return in two ways: *directly*, through
+$\mathbf{r}_\pi$ and $\mathbf{P}_\pi$, and *indirectly*, by changing the
+occupancy measure $\boldsymbol{\delta}_\pi$. The total derivative
+$\mathrm{d}J_\pi / \mathrm{d}\pi$ counts both effects. A partial derivative of
+$\mathcal{L}$ counts only the direct one, because it holds
+$\boldsymbol{\delta}$ and $\boldsymbol{\lambda}$ fixed. (In automatic
+differentiation, these are the adjoint and the local derivative; in economics,
+the total and the direct effect.) The right multipliers make the indirect effect
+vanish.
 
 <div class="theorem" markdown="1">
 
 **Proposition (policy gradient theorem):** For any policy $\pi$,<a href="/blog/downloads/value-functions/test_value_functions.py#test_policy_gradient_theorem" title="test_policy_gradient_theorem" class="verified" target="_blank">✓</a>
 
 $$
-\frac{\partial J(\pi)}{\partial \pi(a \mid s)}
+\frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)}
 = \nabla_{\! \pi(a \mid s)} \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \mathbf{v}_\pi)
-= \delta_\pi(s)\, Q_\pi(s,a)
+= \delta_\pi(s)\, q_\pi(s,a)
 $$
 
 <details class="derivation" markdown="1">
 <summary>Proof</summary>
 
 Since $\boldsymbol{\delta}_\pi$ satisfies the constraints, the second term of the Lagrangian
-is zero, so $J(\pi) = \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \boldsymbol{\lambda})$ for *any*
+is zero, so $J_\pi = \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \boldsymbol{\lambda})$ for *any*
 $\boldsymbol{\lambda}$. Differentiate both sides with respect to $\pi$, remembering that
 $\boldsymbol{\delta}_\pi$ depends on $\pi$ (by the
 [implicit function theorem](https://en.wikipedia.org/wiki/Implicit_function_theorem),
 because $\mathbf{I} - \gamma \mathbf{P}_\pi$ is invertible):
 
 $$
-\frac{\partial J(\pi)}{\partial \pi(a \mid s)}
+\frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)}
 = \nabla_{\! \pi(a \mid s)} \mathcal{L}
-+ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\partial \delta_\pi(s'')}{\partial \pi(a \mid s)}
++ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\mathrm{d} \delta_\pi(s'')}{\mathrm{d} \pi(a \mid s)}
 $$
 
-The second term is the annoying one: it needs the derivative of the occupancy
-measure with respect to the policy. But we get to choose $\boldsymbol{\lambda}$, and
-choosing $\boldsymbol{\lambda} = \mathbf{v}_\pi$ makes $\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$, so the
-annoying term vanishes. What's left is the first term, which we computed above:
-$\delta_\pi(s)\, Q_\pi(s,a)$. <span class="qed">$\blacksquare$</span>
+The second term is the indirect effect: it needs the derivative of the
+occupancy measure with respect to the policy. But we get to choose
+$\boldsymbol{\lambda}$, and choosing $\boldsymbol{\lambda} = \mathbf{v}_\pi$ makes
+$\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$, so the indirect effect vanishes.
+What's left is the direct effect, the partial derivative that we already
+computed, $\delta_\pi(s)\, q_\pi(s,a)$. <span class="qed">$\blacksquare$</span>
 
 </details>
 
@@ -304,31 +332,31 @@ $\delta_\pi(s)\, Q_\pi(s,a)$. <span class="qed">$\blacksquare$</span>
 
 That's the whole proof. Compare it with the usual proof, which unrolls the
 Bellman equation and pushes the derivative through an infinite sum. The
-Lagrangian version says *why* $Q_\pi$ shows up: it's assembled from the
+Lagrangian version says *why* $q_\pi$ shows up: it's assembled from the
 multipliers of the constraints that the policy feeds into.
 
-For a parameterized policy $\pi_\theta$, the chain rule finishes the job,
+For a parameterized policy $\pi = \pi_\theta$, the chain rule finishes the job,
 
 $$
 \begin{align*}
-\nabla_\theta J
-&= \sum_{s,a} \delta_\pi(s)\, Q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s) \\
-&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right]
+\frac{\mathrm{d} J_{\pi_\theta}}{\mathrm{d} \theta}
+&= \sum_{s,a} \delta_\pi(s)\, q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s) \\
+&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right]
 \end{align*}
 $$
 
 which is the usual
 [likelihood-ratio form](https://timvieira.github.io/blog/the-likelihood-ratio-gradient/).
 For a softmax policy, $\pi_\theta(a \mid s) \propto \exp \theta(s,a)$, it's
-$\delta_\pi(s)\, \pi(a \mid s)\, A_\pi(s,a)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_softmax_policy_gradient" title="test_softmax_policy_gradient" class="verified" target="_blank">✓</a>
+$\delta_\pi(s)\, \pi(a \mid s) \left( q_\pi(s,a) - v_\pi(s) \right)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_softmax_policy_gradient" title="test_softmax_policy_gradient" class="verified" target="_blank">✓</a>
 
 *Where's the advantage?* The constraint has more than one correct way to write
 it. Since $\sum_a \pi(a \mid s) = 1$, we could have written its left-hand side
 as $\sum_{a} \delta(s')\, \pi(a \mid s')$ instead of $\delta(s')$. That
 Lagrangian has the same multipliers, but its gradient with respect to the
-policy is $\delta_\pi(s)\, A_\pi(s,a)$ instead of $\delta_\pi(s)\,
-Q_\pi(s,a)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_equivalent_constraint_gives_advantage" title="test_equivalent_constraint_gives_advantage" class="verified" target="_blank">✓</a>
-The two differ by $\delta_\pi(s)\, V_\pi(s)$, which is the same for every
+policy is $\delta_\pi(s) \left( q_\pi(s,a) - v_\pi(s) \right)$ instead of $\delta_\pi(s)\,
+q_\pi(s,a)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_equivalent_constraint_gives_advantage" title="test_equivalent_constraint_gives_advantage" class="verified" target="_blank">✓</a>
+The two differ by $\delta_\pi(s)\, v_\pi(s)$, which is the same for every
 action, so it's invisible to any change of the policy that keeps it a
 distribution. In other words, the advantage form of the policy gradient, with its
 baseline of $\mathbf{v}_\pi$, comes from a choice about how to write down the
@@ -343,32 +371,35 @@ the probability mass that enters state $s$ by restarting.
 
 <div class="theorem" markdown="1">
 
-**Proposition:** Let $J_\pi(\mathbf{b}) = \sum_{s,a} \delta(s)\,\pi(a \mid s)\, r(s,a)$
-where $\boldsymbol{\delta}$ solves the balance equations with right-hand side $\mathbf{b}$. Then
-$\nabla_{\mathbf{b}} J_\pi = \mathbf{v}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_value_is_shadow_price" title="test_value_is_shadow_price" class="verified" target="_blank">✓</a>
+**Proposition:** Treat the restart mass $\mathbf{b}$ as a variable, so that
+$\boldsymbol{\delta}_\pi$ and $J_\pi = \boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$ depend on it. Then
+$\mathrm{d} J_\pi / \mathrm{d}\mathbf{b} = \mathbf{v}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_value_is_shadow_price" title="test_value_is_shadow_price" class="verified" target="_blank">✓</a>
 
 <details class="derivation" markdown="1">
 <summary>Proof</summary>
 
 $$
-J_\pi(\mathbf{b}) = \boldsymbol{\delta}^\top \mathbf{r}_\pi
+J_\pi = \boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi
 = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
 = \mathbf{b}^\top \mathbf{v}_\pi
 $$
 
-which is linear in $\mathbf{b}$ with gradient $\mathbf{v}_\pi$. <span class="qed">$\blacksquare$</span>
+which is linear in $\mathbf{b}$ with gradient $\mathbf{v}_\pi$, since $\mathbf{v}_\pi$ doesn't depend on $\mathbf{b}$. <span class="qed">$\blacksquare$</span>
 
 </details>
 
 </div>
 
-So $V_\pi(s)$ is how much the return goes up if a little extra probability mass
+So $v_\pi(s)$ is how much the return goes up if a little extra probability mass
 shows up in state $s$. That's precisely the informal meaning of "the value of
-being in state $s$," but now it's a *derivative*, not a definition.
+being in state $s$," but now it's a *derivative*, not a definition. It's a
+total derivative, because the extra mass flows on through
+$\boldsymbol{\delta}_\pi$ to every state that $s$ can reach: in automatic
+differentiation terms, $\mathbf{v}_\pi$ is the adjoint of $\mathbf{b}$.
 
-This is also where the $(1-\gamma)$ in $J$ went. The value function keeps its
+This is also where the $(1-\gamma)$ in $J_\pi$ went. The value function keeps its
 usual, unnormalized definition, and the factor lives in the restart mass
-$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J(\pi) = \mathbf{b}^\top
+$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J_\pi = \mathbf{b}^\top
 \mathbf{v}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
 
 
@@ -431,12 +462,12 @@ Here's the punchline.
 program has the unique solution $\boldsymbol{\lambda}^* = \mathbf{v}^*$, the optimal value
 function.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lp_multipliers_are_optimal_values" title="test_lp_multipliers_are_optimal_values" class="verified" target="_blank">✓</a> Moreover, at the optimum,
 
-* the slack is the negated optimal advantage, $\eta^*(s,a) = -A^*(s,a) \ge 0$;
+* the slack is the negated optimal advantage, $\eta^*(s,a) = v^*(s) - q^*(s,a) \ge 0$;
 * complementary slackness, $\mu^*(s,a)\, \eta^*(s,a) = 0$, says that an
   optimal policy only takes actions with zero advantage, i.e., it is greedy
-  with respect to $Q^*$, and then the constraints that hold with equality give
-  the Bellman optimality equation, $V^*(s) = \max_a Q^*(s,a)$;
-* there is no duality gap: $J(\pi^*) = \sum_s b(s)\, V^*(s)$.
+  with respect to $q^*$, and then the constraints that hold with equality give
+  the Bellman optimality equation, $v^*(s) = \max_a q^*(s,a)$;
+* there is no duality gap: $J^* = J_{\pi^*} = \sum_s b(s)\, v^*(s)$.
 
 <details class="derivation" markdown="1">
 <summary>Proof</summary>
@@ -458,8 +489,8 @@ solution.
 
 The rest is standard linear programming duality. Both programs are feasible and
 bounded, so there is no gap, and the KKT conditions hold:<a href="/blog/downloads/value-functions/test_value_functions.py#test_kkt_at_optimum" title="test_kkt_at_optimum" class="verified" target="_blank">✓</a>
-stationarity gave us $\eta^*(s,a) = V^*(s) - Q^*(s,a)$, and complementary slackness says that
-$\mu^*(s,a) > 0$ only where $Q^*(s,a) = V^*(s)$.
+stationarity gave us $\eta^*(s,a) = v^*(s) - q^*(s,a)$, and complementary slackness says that
+$\mu^*(s,a) > 0$ only where $q^*(s,a) = v^*(s)$.
 <span class="qed">$\blacksquare$</span>
 
 </details>
@@ -479,16 +510,16 @@ pair.
 
 The two regions touch at exactly one point, the star, $\mathbf{v}^*$. Every value
 function is below it and every feasible multiplier is above it, which is weak
-duality in coordinates: $J(\pi) = \mathbf{b}^\top \mathbf{v}_\pi \le \mathbf{b}^\top \mathbf{v}^* \le \mathbf{b}^\top
+duality in coordinates: $J_\pi = \mathbf{b}^\top \mathbf{v}_\pi \le \mathbf{b}^\top \mathbf{v}^* \le \mathbf{b}^\top
 \boldsymbol{\lambda}$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_value_polytope_and_dual_region" title="test_value_polytope_and_dual_region" class="verified" target="_blank">✓</a>
 The dotted line is the level set $\mathbf{b}^\top \boldsymbol{\lambda} = J^*$: it supports both
 regions at $\mathbf{v}^*$, and that is strong duality. The two regions also share their
 walls. Dadashi et al. showed that policies that agree in every state but one
 trace out a line segment. In fact, a policy that always plays $a$ in state $s$
 has its value function on the line where the dual constraint for $(s, a)$
-holds with equality: the constraint is tight because $V_\pi(s) = Q_\pi(s,a)$.
+holds with equality: the constraint is tight because $v_\pi(s) = q_\pi(s,a)$.
 At $\mathbf{v}^*$, the tight lines are the actions the optimal policy takes and the
-loose ones have slack $\eta^* = -A^* > 0$, which is complementary slackness.
+loose ones have slack $\eta^*(s,a) = v^*(s) - q^*(s,a) > 0$, which is complementary slackness.
 
 Hover over (or tap) a line to see its constraint and its edge of the polytope.
 Move the sliders to change the policy, drag the diamond to move $\boldsymbol{\lambda}$
@@ -513,14 +544,14 @@ for the multipliers, and then for the policy:
 2. Solve $\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$ for $\boldsymbol{\lambda}$: $\boldsymbol{\lambda} = \mathbf{v}_\pi$ (policy evaluation).
 3. Maximize $\mathcal{L}$ over policies with $\boldsymbol{\delta}$ and $\boldsymbol{\lambda}$ held fixed.
    $\mathcal{L}$ is linear in $\pi(\cdot \mid s)$ with coefficients
-   $\delta(s)\, Q_\pi(s,a)$, so the maximizer puts all its mass on $\arg\max_a
-   Q_\pi(s,a)$ (policy improvement).
+   $\delta(s)\, q_\pi(s,a)$, so the maximizer puts all its mass on $\arg\max_a
+   q_\pi(s,a)$ (policy improvement).
 
 Notice that $\delta(s) \ge 0$ doesn't change which action wins step 3, so
 policy iteration can skip step 1 entirely. That's why you never see occupancy
 measures in policy iteration: they're there, but their only job is to scale
 the gradient, and greedy steps don't care about scale. The steps reach the
-optimum of the linear program, and $J$ never decreases along the way (that's
+optimum of the linear program, and $J_\pi$ never decreases along the way (that's
 the policy improvement theorem).<a href="/blog/downloads/value-functions/test_value_functions.py#test_policy_iteration_is_block_coordinate" title="test_policy_iteration_is_block_coordinate" class="verified" target="_blank">✓</a>
 
 Policy *gradient* methods make the same two solves, then take a gradient step
@@ -533,19 +564,19 @@ on the policy instead of maximizing.
 **Average reward.** For the average reward criterion, drop $\gamma$ and $\mathbf{b}$
 from the balance equations. Now the balance equations no longer pin down the
 total mass, so we have to add the constraint $\sum_{s,a} \mu(s,a) = 1$, and it
-gets its own multiplier, $g$. At the optimum, $g$ is the optimal average
-reward, and the balance multipliers $h$ satisfy the average-reward Bellman
+gets its own multiplier, $g$. At the optimum, $g^*$ is the optimal average
+reward, and the balance multipliers $h^*$ satisfy the average-reward Bellman
 equation,<a href="/blog/downloads/value-functions/test_value_functions.py#test_average_reward_multiplier_is_gain" title="test_average_reward_multiplier_is_gain" class="verified" target="_blank">✓</a>
 
 $$
-g + h(s) = \max_a \left( r(s,a) + \sum_{s'} p(s' \mid s,a)\, h(s') \right)
+g^* + h^*(s) = \max_a \left( r(s,a) + \sum_{s'} p(s' \mid s,a)\, h^*(s') \right)
 $$
 
 I always found the extra $g$ in the average-reward Bellman equation a bit
 mysterious. It's just the multiplier on the normalization constraint that the
 discounted case gets for free.
 
-In fact, the discounted objective is itself an average reward: $J(\pi) =
+In fact, the discounted objective is itself an average reward: $J_\pi =
 \sum_{s,a} \delta_\pi(s)\, \pi(a \mid s)\, r(s,a)$ is the long-run average
 reward per step of the restart process from earlier, the one that jumps back
 to $p_0$ with probability $1-\gamma$ at every
@@ -557,10 +588,12 @@ p_0(s') \sum_s \delta(s)$ becomes $b(s')$ once the total mass is one.
 **Entropy regularization.** Add $\tau$ times the policy's entropy, weighted by
 the occupancy measure, to the objective: $-\tau \sum_{s,a} \mu(s,a) \log
 \pi(a \mid s)$, which is concave in $\mu$. The same derivation goes through
-with one extra term. Setting $\nabla_{\mu(s,a)} \mathcal{L} = 0$ gives
-$\tau \log \pi(a \mid s) = Q(s,a) - \lambda(s)$, so the policy is a softmax of
-$Q/\tau$, and its normalization forces $\lambda(s) = \tau \log \sum_a \exp\left(
-Q(s,a) / \tau \right)$, the "soft" Bellman equation.<a href="/blog/downloads/value-functions/test_value_functions.py#test_entropy_regularized" title="test_entropy_regularized" class="verified" target="_blank">✓</a>
+with one extra term. Write $q(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\,
+\lambda(s')$ for the one-step lookahead with the free multipliers. Setting
+$\nabla_{\mu(s,a)} \mathcal{L} = 0$ gives $\tau \log \pi(a \mid s) = q(s,a) -
+\lambda(s)$, so the policy is a softmax of $q/\tau$, and its normalization forces
+$\lambda(s) = \tau \log \sum_a \exp\left( q(s,a) / \tau \right)$, the "soft"
+Bellman equation.<a href="/blog/downloads/value-functions/test_value_functions.py#test_entropy_regularized" title="test_entropy_regularized" class="verified" target="_blank">✓</a>
 [Neu, Jonsson, and Gómez (2017)](https://arxiv.org/abs/1705.07798) work out the
 general version of this story.
 
@@ -619,11 +652,16 @@ The value function does not have to be introduced as a definition.
   opposite sides, because the constraints are cyclic.
 
 * The policy gradient theorem is the Lagrangian's gradient with respect to the
-  policy, once the forward and backward passes have run.
+  policy, once the forward and backward passes have run: the total derivative of
+  the return equals a partial derivative of the Lagrangian.
 
 * The optimal value function is the solution of the dual linear program, the
   advantage is the (negated) dual slack, and policy iteration is a
   block-coordinate method for the Lagrangian.
+
+* The notation can follow the program: bare symbols are its free variables, a
+  subscript $\pi$ marks what the policy determines, and $\mathrm{d}$ versus
+  $\partial$ says whether a derivative goes through the solve.
 
 
 ## Further Reading
@@ -681,12 +719,12 @@ def grad_L(self, pi, delta, lam):
     γ = self.gamma
     Qlam = self.r + γ * self.P @ lam                  # one-step lookahead with lambda
     d_pi = delta[:, None] * Qlam                      # the gradient for the policy
-    d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = V_pi     (backward pass)
+    d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = v_pi     (backward pass)
     d_lam = self.constraint(pi, delta)                # = 0  <=>  delta = delta_pi (forward pass)
     return d_pi, d_delta, d_lam
 
 def test_policy_gradient_theorem():
-    "At delta = delta_pi and lambda = V_pi:  dJ/dpi(a|s) = dL/dpi(a|s) = delta_pi(s) Q_pi(s,a)."
+    "At delta = delta_pi and lambda = v_pi:  total dJ_pi/dpi(a|s) = partial dL/dpi(a|s) = delta_pi(s) q_pi(s,a)."
     M = MDP()
     pi = M.random_policy()
     d, V = M.occupancy(pi), M.V(pi)

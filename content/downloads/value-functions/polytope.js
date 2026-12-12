@@ -258,7 +258,7 @@
         `<i>λ</i>(<i>s</i>${sub(s)}) ≥ <i>r</i>(<i>s</i>${sub(s)}, <i>a</i>${sub(a)}) + <i>γ</i> Σ<sub><i>s′</i></sub> <i>p</i>(<i>s′</i> | <i>s</i>${sub(s)}, <i>a</i>${sub(a)}) <i>λ</i>(<i>s′</i>). ` +
         `On the line, it holds with equality. Every policy that always plays <i>a</i>${sub(a)} in <i>s</i>${sub(s)} ` +
         `has its value function on this line, along the highlighted edge of the polytope. ` +
-        `At <span style="font-weight:bold">v</span>*, its slack is <i>η</i> = ${fmt(slack(Vs, s, a))}` +
+        `At <span style="font-weight:bold">v</span>*, its slack is <i>η</i>*(<i>s</i>${sub(s)}, <i>a</i>${sub(a)}) = ${fmt(slack(Vs, s, a))}` +
         (Math.abs(slack(Vs, s, a)) < 1e-9 ? ' (tight: the optimal policy plays this action).' : ' (loose: the optimal policy avoids this action).');
     } else {
       const sl4 = [];
@@ -267,7 +267,7 @@
         sl4.push(`<span class="${e >= -1e-9 ? 'ok' : 'bad'}"><i>η</i>(<i>s</i>${sub(s)},<i>a</i>${sub(a)}) = ${fmt(e)}</span>`);
       }
       info.innerHTML =
-        `<b>Policy</b> (circle): <i>J</i>(<i>π</i>) = <span style="font-weight:bold">b</span>ᵀ<span style="font-weight:bold">v</span><sub><i>π</i></sub> = ${(J < 0 ? "−" : "") + Math.abs(J).toFixed(3)} ≤ <i>J</i>* = ${Jstar.toFixed(3)}.<br>` +
+        `<b>Policy</b> (circle): <i>J</i><sub><i>π</i></sub> = <span style="font-weight:bold">b</span>ᵀ<span style="font-weight:bold">v</span><sub><i>π</i></sub> = ${(J < 0 ? "−" : "") + Math.abs(J).toFixed(3)} ≤ <i>J</i>* = ${Jstar.toFixed(3)}.<br>` +
         `<b>Multipliers</b> (diamond, drag it): ${feas
           ? `feasible, so <span style="font-weight:bold">b</span>ᵀ<span style="font-weight:bold">λ</span> = ${dot(b, lam).toFixed(3)} ≥ <i>J</i>*.`
           : `infeasible: some constraint is violated.`}<br>` + sl4.join(' &nbsp; ');
