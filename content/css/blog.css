@@ -1880,11 +1880,16 @@ pre::-webkit-scrollbar-thumb:hover {
     background-color: rgba(0, 0, 0, 0.35);
 }
 
-/* Display math wider than the text column (e.g., on a phone) scrolls inside its
-   own box, instead of widening the whole page. */
+/* Display math wider than the text column (e.g., on a phone) never widens the
+   page. The blog's template shrinks such an equation to fit (fitDisplayMath);
+   as a fallback (pages without that script), it can be swiped sideways, but
+   it never shows a scroll bar. */
 mjx-container[display="true"] {
     overflow-x: auto;
     overflow-y: hidden;
     max-width: 100%;
-    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+mjx-container[display="true"]::-webkit-scrollbar {
+    display: none;
 }

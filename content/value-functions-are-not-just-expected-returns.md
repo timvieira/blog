@@ -89,9 +89,10 @@ the expected reward in each state and the probability of moving from $s$ to
 $s'$ in one step,
 
 $$
-r_\pi(s) = \sum_a \pi(a \mid s)\, r(s,a)
-\qquad
-P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)
+\begin{align*}
+r_\pi(s) &= \sum_a \pi(a \mid s)\, r(s,a) \\
+P_\pi(s, s') &= \sum_a \pi(a \mid s)\, p(s' \mid s, a)
+\end{align*}
 $$
 
 into the vector $\mathbf{r}_\pi$ and the matrix $\mathbf{P}_\pi$, and write
@@ -190,11 +191,13 @@ time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagra
 multipliers to zero gives back the constraints,
 
 $$
+\begin{align*}
 \nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = 0
-\quad\Leftrightarrow\quad
-\boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
-\quad\Leftrightarrow\quad
+\quad&\Leftrightarrow\quad
+\boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \\
+&\Leftrightarrow\quad
 \boldsymbol{\delta}^\top = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}
+\end{align*}
 $$
 
 So $\boldsymbol{\delta}$ must be the occupancy measure of $\pi$, which we'll call
@@ -207,9 +210,13 @@ respect to the intermediate variables to zero tells us what to do with the
 multipliers,
 
 $$
-\nabla_{\!\boldsymbol{\delta}} \mathcal{L} = \mathbf{r}_\pi + \gamma\, \mathbf{P}_\pi \boldsymbol{\lambda} - \boldsymbol{\lambda} = 0
-\quad\Leftrightarrow\quad
+\begin{align*}
+\nabla_{\!\boldsymbol{\delta}} \mathcal{L} = 0
+\quad&\Leftrightarrow\quad
+\boldsymbol{\lambda} = \mathbf{r}_\pi + \gamma\, \mathbf{P}_\pi \boldsymbol{\lambda} \\
+&\Leftrightarrow\quad
 \boldsymbol{\lambda} = (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
+\end{align*}
 $$
 
 Written out one entry at a time, the condition is
@@ -378,7 +385,8 @@ $$
 \begin{align*}
 \underset{\mu \ge 0}{\text{max}}\ & \sum_{s,a} \mu(s,a)\, r(s,a) \\
 \text{s.t.} \quad
-\sum_a \mu(s',a) &= b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \quad \forall s' 
+\sum_a \mu(s',a) &= b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \\
+& \qquad \forall s'
 \end{align*}
 $$
 
@@ -392,7 +400,8 @@ equations, as before, and $\eta(s,a) \ge 0$ for the nonnegativity constraints,
 $$
 \begin{align*}
 & \mathcal{L}(\mu, \boldsymbol{\lambda}, \eta) = \sum_{s,a} \mu(s,a)\, r(s,a) \\
-& \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) - \sum_a \mu(s',a) \Big) \\
+& \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) \\
+& \qquad\qquad - \sum_a \mu(s',a) \Big) \\
 & \quad + \sum_{s,a} \eta(s,a)\, \mu(s,a)
 \end{align*}
 $$
