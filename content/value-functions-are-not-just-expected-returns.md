@@ -141,7 +141,7 @@ constraint (but see the average-reward case
 <a href="#vf-generalizations">below</a>). A related reading *ends* the episode
 with probability $1-\gamma$ at each step, e.g., by moving to an absorbing state
 with zero reward. Then $\delta_\pi(s)$ is $(1-\gamma)$ times the expected number of
-visits to $s$ before the episode ends. That is *not* the stationary
+visits to $s$ before the episode ends.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_absorbing_reading" title="test_occupancy_absorbing_reading" class="verified" target="_blank">✓</a> That is *not* the stationary
 distribution of the chain with the absorbing state, which puts all its mass on
 the absorbing state, so the restart version is the one to keep in
 mind.</footnote>
@@ -309,10 +309,10 @@ $$
 
 Since $\boldsymbol{\delta}_\pi$ satisfies the constraints, the second term of the Lagrangian
 is zero, so $J_\pi = \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \boldsymbol{\lambda})$ for *any*
-$\boldsymbol{\lambda}$. Differentiate both sides with respect to $\pi$, remembering that
+$\boldsymbol{\lambda}$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_return_is_lagrangian_for_any_multipliers" title="test_return_is_lagrangian_for_any_multipliers" class="verified" target="_blank">✓</a> Differentiate both sides with respect to $\pi$, remembering that
 $\boldsymbol{\delta}_\pi$ depends on $\pi$ (by the
 [implicit function theorem](https://en.wikipedia.org/wiki/Implicit_function_theorem),
-because $\mathbf{I} - \gamma \mathbf{P}_\pi$ is invertible):
+because $\mathbf{I} - \gamma \mathbf{P}_\pi$ is invertible):<a href="/blog/downloads/value-functions/test_value_functions.py#test_total_derivative_is_direct_plus_indirect" title="test_total_derivative_is_direct_plus_indirect" class="verified" target="_blank">✓</a>
 
 $$
 \frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)}
@@ -336,7 +336,7 @@ Bellman equation and pushes the derivative through an infinite sum. The
 Lagrangian version says *why* $q_\pi$ shows up: it's assembled from the
 multipliers of the constraints that the policy feeds into.
 
-For a parameterized policy $\pi = \pi_\theta$, the chain rule finishes the job,
+For a parameterized policy $\pi = \pi_\theta$, the chain rule finishes the job,<a href="/blog/downloads/value-functions/test_value_functions.py#test_parameterized_policy_gradient" title="test_parameterized_policy_gradient" class="verified" target="_blank">✓</a>
 
 $$
 \begin{align*}
@@ -499,7 +499,7 @@ $\mu^*(s,a) > 0$ only where $q^*(s,a) = v^*(s)$.
 </div>
 
 If some states have $p_0(s) = 0$, the dual solution need not be unique, but
-$\mathbf{v}^*$ is still one of its solutions.
+$\mathbf{v}^*$ is still one of its solutions.<a href="/blog/downloads/value-functions/test_value_functions.py#test_dual_lp_without_full_support" title="test_dual_lp_without_full_support" class="verified" target="_blank">✓</a>
 
 **A picture.** With two states, every candidate value function is a point in
 the plane, so we can see both programs at once. The figure below uses a
@@ -710,26 +710,25 @@ wrote about in an earlier post.
 I have coded up and tested every claim in this post. The code only needs numpy
 and scipy:
 [test_value_functions.py](/blog/downloads/value-functions/test_value_functions.py).
-Here's the heart of it: the Lagrangian's gradients, and the check that the
-gradient with respect to the policy, at the solutions of the forward and
-backward passes, is the policy gradient.
+Its `MDP` class uses the post's notation, with methods such as `δ_π`, `v_π`,
+`q_π` and `J`. Here's the heart of it: the Lagrangian's partial derivatives,
+and the check that the partial derivative with respect to the policy, at the
+solutions of the forward and backward passes, is the total derivative of the
+return.
 
 ```python
-def grad_L(self, pi, delta, lam):
-    "Gradients of the Lagrangian with respect to (pi, delta, lambda)."
-    γ = self.gamma
-    Qlam = self.r + γ * self.P @ lam                  # one-step lookahead with lambda
-    d_pi = delta[:, None] * Qlam                      # the gradient for the policy
-    d_delta = np.einsum('sa,sa->s', pi, Qlam) - lam   # = 0  <=>  lam = v_pi     (backward pass)
-    d_lam = self.constraint(pi, delta)                # = 0  <=>  delta = delta_pi (forward pass)
-    return d_pi, d_delta, d_lam
+def grad_L(self, π, δ, λ):
+    "Partial derivatives of L with respect to π, δ, λ."
+    q = self.q(λ)
+    return (δ[:, None] * q,                 # ∂L/∂π(a|s) = δ(s) q(s,a)
+            (π * q).sum(axis=1) - λ,        # ∂_δ L = 0  <=>  λ = v_π  (backward pass)
+            self.constraint(π, δ))          # ∂_λ L = 0  <=>  δ = δ_π  (forward pass)
 
 def test_policy_gradient_theorem():
-    "At delta = delta_pi and lambda = v_pi:  total dJ_pi/dpi(a|s) = partial dL/dpi(a|s) = delta_pi(s) q_pi(s,a)."
+    "dJ_π/dπ(a|s) = ∂L/∂π(a|s) at δ = δ_π, λ = v_π, which is δ_π(s) q_π(s,a)."
     M = MDP()
-    pi = M.random_policy()
-    d, V = M.occupancy(pi), M.V(pi)
-    d_pi = M.grad_L(pi, d, V)[0]
-    assert np.allclose(d_pi, d[:, None] * M.Q(pi))
-    assert np.allclose(d_pi, fd_grad(M.J, pi), atol=1e-8)      # the total derivative of J
+    π = M.policy()
+    dπ = M.grad_L(π, M.δ_π(π), M.v_π(π))[0]
+    assert np.allclose(dπ, M.δ_π(π)[:, None] * M.q_π(π))
+    assert np.allclose(dπ, fd_grad(M.J, π), atol=1e-8)
 ```
