@@ -189,8 +189,9 @@ they take once the constraints are solved.
   and $J^*$.
 
 * $\mathrm{d}$ is a total derivative, which follows a change through the
-  solved quantities. $\partial$ and $\nabla$ are partial derivatives, which
-  hold the other free variables fixed.
+  solved quantities. $\partial$ is a partial derivative, which holds the other
+  free variables fixed; $\partial_{\boldsymbol{\lambda}} \mathcal{L}$ is short
+  for $\partial \mathcal{L} / \partial \boldsymbol{\lambda}$.
 
 #### The Lagrangian
 
@@ -203,15 +204,15 @@ $$
 + \left( \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi - \boldsymbol{\delta}^\top \right) \boldsymbol{\lambda}
 $$
 
-Let's look at the conditions $\nabla \mathcal{L} = 0$ one variable type at a
-time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagrangian_gradients" title="test_lagrangian_gradients, test_vector_form" class="verified" target="_blank">✓</a>
+Let's set the partial derivatives of $\mathcal{L}$ to zero, one variable type
+at a time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagrangian_gradients" title="test_lagrangian_gradients, test_vector_form" class="verified" target="_blank">✓</a>
 
 **Multipliers** ($\boldsymbol{\lambda}$): Setting the gradient with respect to the
 multipliers to zero gives back the constraints,
 
 $$
 \begin{align*}
-\nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = 0
+\partial_{\boldsymbol{\lambda}} \mathcal{L} = 0
 \quad&\Leftrightarrow\quad
 \boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \\
 &\Leftrightarrow\quad
@@ -230,7 +231,7 @@ multipliers,
 
 $$
 \begin{align*}
-\nabla_{\!\boldsymbol{\delta}} \mathcal{L} = 0
+\partial_{\boldsymbol{\delta}} \mathcal{L} = 0
 \quad&\Leftrightarrow\quad
 \boldsymbol{\lambda} = \mathbf{r}_\pi + \gamma\, \mathbf{P}_\pi \boldsymbol{\lambda} \\
 &\Leftrightarrow\quad
@@ -276,7 +277,7 @@ the Lagrangian only through $\mathbf{r}_\pi$ and $\mathbf{P}_\pi$, so its
 gradient is
 
 $$
-\nabla_{\! \pi(a \mid s)} \mathcal{L}
+\frac{\partial \mathcal{L}}{\partial \pi(a \mid s)}
 = \delta(s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
 $$
 
@@ -299,7 +300,7 @@ vanish.
 
 $$
 \frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)}
-= \nabla_{\! \pi(a \mid s)} \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \mathbf{v}_\pi)
+= \left. \frac{\partial \mathcal{L}}{\partial \pi(a \mid s)} \right|_{\boldsymbol{\delta} = \boldsymbol{\delta}_\pi,\ \boldsymbol{\lambda} = \mathbf{v}_\pi}
 = \delta_\pi(s)\, q_\pi(s,a)
 $$
 
@@ -315,14 +316,14 @@ because $\mathbf{I} - \gamma \mathbf{P}_\pi$ is invertible):
 
 $$
 \frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)}
-= \nabla_{\! \pi(a \mid s)} \mathcal{L}
-+ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\mathrm{d} \delta_\pi(s'')}{\mathrm{d} \pi(a \mid s)}
+= \frac{\partial \mathcal{L}}{\partial \pi(a \mid s)}
++ \sum_{s''} \frac{\partial \mathcal{L}}{\partial \delta(s'')}\, \frac{\mathrm{d} \delta_\pi(s'')}{\mathrm{d} \pi(a \mid s)}
 $$
 
 The second term is the indirect effect: it needs the derivative of the
 occupancy measure with respect to the policy. But we get to choose
 $\boldsymbol{\lambda}$, and choosing $\boldsymbol{\lambda} = \mathbf{v}_\pi$ makes
-$\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$, so the indirect effect vanishes.
+$\partial_{\boldsymbol{\delta}} \mathcal{L} = 0$, so the indirect effect vanishes.
 What's left is the direct effect, the partial derivative that we already
 computed, $\delta_\pi(s)\, q_\pi(s,a)$. <span class="qed">$\blacksquare$</span>
 
@@ -340,8 +341,8 @@ For a parameterized policy $\pi = \pi_\theta$, the chain rule finishes the job,
 $$
 \begin{align*}
 \frac{\mathrm{d} J_{\pi_\theta}}{\mathrm{d} \theta}
-&= \sum_{s,a} \delta_\pi(s)\, q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s) \\
-&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right]
+&= \sum_{s,a} \delta_\pi(s)\, q_\pi(s,a)\, \frac{\mathrm{d} \pi_\theta(a \mid s)}{\mathrm{d} \theta} \\
+&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ q_\pi(s,a)\, \frac{\mathrm{d} \log \pi_\theta(a \mid s)}{\mathrm{d} \theta} \right]
 \end{align*}
 $$
 
@@ -437,7 +438,7 @@ $$
 \end{align*}
 $$
 
-Setting $\nabla_{\mu(s,a)} \mathcal{L} = 0$ and solving for the slack gives
+Setting $\partial_{\mu(s,a)} \mathcal{L} = 0$ and solving for the slack gives
 
 $$
 \eta(s,a) = \lambda(s) - \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
@@ -540,8 +541,8 @@ Policy iteration is a particular strategy for optimizing the Lagrangian:
 block-coordinate steps that solve exactly for the intermediate variables, then
 for the multipliers, and then for the policy:
 
-1. Solve $\nabla_{\boldsymbol{\lambda}} \mathcal{L} = 0$ for $\boldsymbol{\delta}$: $\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$.
-2. Solve $\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$ for $\boldsymbol{\lambda}$: $\boldsymbol{\lambda} = \mathbf{v}_\pi$ (policy evaluation).
+1. Solve $\partial_{\boldsymbol{\lambda}} \mathcal{L} = 0$ for $\boldsymbol{\delta}$: $\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$.
+2. Solve $\partial_{\boldsymbol{\delta}} \mathcal{L} = 0$ for $\boldsymbol{\lambda}$: $\boldsymbol{\lambda} = \mathbf{v}_\pi$ (policy evaluation).
 3. Maximize $\mathcal{L}$ over policies with $\boldsymbol{\delta}$ and $\boldsymbol{\lambda}$ held fixed.
    $\mathcal{L}$ is linear in $\pi(\cdot \mid s)$ with coefficients
    $\delta(s)\, q_\pi(s,a)$, so the maximizer puts all its mass on $\arg\max_a
@@ -590,7 +591,7 @@ the occupancy measure, to the objective: $-\tau \sum_{s,a} \mu(s,a) \log
 \pi(a \mid s)$, which is concave in $\mu$. The same derivation goes through
 with one extra term. Write $q(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\,
 \lambda(s')$ for the one-step lookahead with the free multipliers. Setting
-$\nabla_{\mu(s,a)} \mathcal{L} = 0$ gives $\tau \log \pi(a \mid s) = q(s,a) -
+$\partial_{\mu(s,a)} \mathcal{L} = 0$ gives $\tau \log \pi(a \mid s) = q(s,a) -
 \lambda(s)$, so the policy is a softmax of $q/\tau$, and its normalization forces
 $\lambda(s) = \tau \log \sum_a \exp\left( q(s,a) / \tau \right)$, the "soft"
 Bellman equation.<a href="/blog/downloads/value-functions/test_value_functions.py#test_entropy_regularized" title="test_entropy_regularized" class="verified" target="_blank">✓</a>
@@ -646,7 +647,7 @@ The value function does not have to be introduced as a definition.
   formulation of policy search where the occupancy measure is an intermediate
   variable.
 
-* The Bellman equation is the condition $\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$, and
+* The Bellman equation is the condition $\partial_{\boldsymbol{\delta}} \mathcal{L} = 0$, and
   policy evaluation is the backward pass. The forward and backward passes are
   linear solves with the same matrix, $\mathbf{I} - \gamma \mathbf{P}_\pi$, from
   opposite sides, because the constraints are cyclic.
