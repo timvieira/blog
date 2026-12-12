@@ -149,7 +149,8 @@ def test_occupancy_series():
 
 def test_occupancy_is_restart_stationary():
     """delta is the stationary distribution of the chain that, at each step, restarts from p0
-    with probability 1-γ and otherwise follows p and pi."""
+    with probability 1-γ and otherwise follows p and pi.  So J(pi) is that chain's long-run
+    average reward per step."""
     M = MDP()
     pi = M.random_policy()
     γ = M.gamma
@@ -162,12 +163,15 @@ def test_occupancy_is_restart_stationary():
 
     # Simulate the restart chain and compare its long-run visit frequencies.
     rng = np.random.default_rng(0)
-    T, s, counts = 200_000, rng.choice(M.S, p=M.p0), np.zeros(M.S)
-    cum = np.cumsum(K, axis=1)
+    T, s, counts, total = 200_000, rng.choice(M.S, p=M.p0), np.zeros(M.S), 0.0
+    cum, r_pi = np.cumsum(K, axis=1), M.r_pi(pi)
     for u in rng.uniform(size=T):
         counts[s] += 1
+        total += r_pi[s]
         s = min(np.searchsorted(cum[s], u), M.S - 1)
     assert np.allclose(counts / T, M.occupancy(pi), atol=0.01)
+    assert np.isclose(total / T, M.J(pi), atol=0.01)                 # average reward = J(pi)
+    assert np.isclose(d @ r_pi, M.J(pi))                              # exactly, in the limit
 
 
 def test_lagrangian_gradients():

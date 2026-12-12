@@ -44,9 +44,13 @@ $\mathcal{A}$, an initial-state distribution $p_0(s)$, a transition
 distribution $p(s' \mid s, a)$, a reward $r(s,a)$, and a discount factor $0 \le
 \gamma < 1$. A policy $\pi(a \mid s)$ picks actions. We want the policy with the
 largest (normalized<footnote>The factor $(1-\gamma)$ makes the weights
-$(1-\gamma)\gamma^t$ sum to one, which keeps every quantity in this post on the
-same scale as the rewards. It changes nothing else.</footnote>) discounted
-return,
+$(1-\gamma)\gamma^t$ sum to one, so $J$ is a weighted *average* of rewards,
+on the same scale as $r$. It doesn't change which policy is best. Below, it
+gives the occupancy measure total mass one, and it ends up in exactly one
+place: the restart mass $b = (1-\gamma)\, p_0$ on the right-hand side of the
+balance equations. The value function keeps its usual, unnormalized
+definition, so $J(\pi) = (1-\gamma) \sum_s p_0(s)\, V_\pi(s) = \sum_s b(s)\,
+V_\pi(s)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a></footnote>) discounted return,
 
 $$
 J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right],
@@ -115,14 +119,15 @@ episode ends right after time $t$ with probability $(1-\gamma)\gamma^t$, which
 is exactly the weight on $\Pr[s_t = s]$). It is *not* the stationary
 distribution of the chain with the absorbing state, which puts all its mass
 on the absorbing state. The restart version avoids that confusion, and its
-stationarity condition is the balance equation below, verbatim.</footnote>
+stationarity conditions are the balance equations below.</footnote>
 In the program, we don't compute $\delta$ from the infinite sum. Instead, it is
 the unique solution to the *balance equations*:<footnote>Sum the balance equations
 below over $s'$: the total mass $m = \sum_{s} \delta(s)$ satisfies
 $m = (1-\gamma) + \gamma m$, so $m = 1$. That's why we never need
 to add a sum-to-one constraint (but see the average-reward case
 <a href="#vf-generalizations">below</a>).</footnote> the probability mass in
-state $s'$ either started there, or flowed in from somewhere else.
+state $s'$ either arrived by a restart, $(1-\gamma)\, p_0(s')$, or flowed in along
+a transition (possibly from $s'$ itself).
 
 Here's the same computation, written as a constrained optimization problem
 with one balance constraint for each state $s'$:
@@ -151,7 +156,7 @@ constraint until the policy needs optimizing.)
 #### The Lagrangian
 
 Attach a multiplier $\lambda(s')$ to each balance equation. Writing $b(s') =
-(1-\gamma)\,p_0(s')$ for the mass that starts in $s'$,
+(1-\gamma)\,p_0(s')$ for the mass that enters $s'$ by restarting,
 
 $$
 \begin{align*}
@@ -201,7 +206,7 @@ along transitions ($P_\pi^\top$), and the backward pass pulls credit backward
 along the same transitions ($P_\pi$).
 
 **In vector notation.** For a fixed policy, the whole story fits in a few
-lines. Collect the probability of starting in each state into the vector $b$,
+lines. Collect the restart masses $b(s) = (1-\gamma)\, p_0(s)$ into the vector $b$,
 the expected reward in each state into $r_\pi$, and the transition probabilities
 into the matrix $P_\pi$. The Lagrangian is
 
@@ -316,7 +321,7 @@ constraint.
 The textbook interpretation of a Lagrange multiplier is a *shadow price*: how
 much the optimal objective would improve if the constraint were loosened a
 little. Here, the thing we can loosen is $b(s)$,
-the probability mass that starts in state $s$.
+the probability mass that enters state $s$ by restarting.
 
 <div class="theorem" markdown="1">
 
@@ -514,6 +519,15 @@ $$
 I always found the extra $g$ in the average-reward Bellman equation a bit
 mysterious. It's just the multiplier on the normalization constraint that the
 discounted case gets for free.
+
+In fact, the discounted objective is itself an average reward: $J(\pi) =
+\sum_{s,a} \delta_\pi(s)\, \pi(a \mid s)\, r(s,a)$ is the long-run average
+reward per step of the restart process from earlier, the one that jumps back
+to $p_0$ with probability $1-\gamma$ at every
+step.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a>
+The discounted balance equations are that process's stationarity conditions
+with the normalization already folded in: the restart term $(1-\gamma)\,
+p_0(s') \sum_s \delta(s)$ becomes $b(s')$ once the total mass is one.
 
 **Entropy regularization.** Add $\tau$ times the policy's entropy, weighted by
 the occupancy measure, to the objective: $-\tau \sum_{s,a} \mu(s,a) \log
