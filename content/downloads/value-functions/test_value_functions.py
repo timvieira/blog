@@ -147,6 +147,29 @@ def test_occupancy_series():
     assert np.allclose(d, M.occupancy(pi))
 
 
+def test_occupancy_is_restart_stationary():
+    """delta is the stationary distribution of the chain that, at each step, restarts from p0
+    with probability 1-γ and otherwise follows p and pi."""
+    M = MDP()
+    pi = M.random_policy()
+    γ = M.gamma
+    K = γ * M.P_pi(pi) + (1 - γ) * np.outer(np.ones(M.S), M.p0)   # K[s, s'] = Pr[s -> s']
+    assert np.allclose(K.sum(axis=1), 1)
+    d = np.ones(M.S) / M.S
+    for _ in range(2000):
+        d = d @ K                                                     # power iteration
+    assert np.allclose(d, M.occupancy(pi), atol=1e-12)
+
+    # Simulate the restart chain and compare its long-run visit frequencies.
+    rng = np.random.default_rng(0)
+    T, s, counts = 200_000, rng.choice(M.S, p=M.p0), np.zeros(M.S)
+    cum = np.cumsum(K, axis=1)
+    for u in rng.uniform(size=T):
+        counts[s] += 1
+        s = min(np.searchsorted(cum[s], u), M.S - 1)
+    assert np.allclose(counts / T, M.occupancy(pi), atol=0.01)
+
+
 def test_lagrangian_gradients():
     "The hand-derived gradients of the Lagrangian match finite differences."
     M = MDP()

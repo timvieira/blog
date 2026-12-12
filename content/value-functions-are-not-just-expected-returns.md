@@ -102,10 +102,20 @@ $$
 It measures how much time the policy spends in state $s$, where a visit at time
 $t$ counts $\gamma^t$. The factor $(1-\gamma)$ makes it a probability
 distribution over states.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility, test_occupancy_series" class="verified" target="_blank">✓</a>
-Another way to read it: if each step ends the episode with probability
-$1-\gamma$, then $\delta(s)$ is the probability that the episode ends in state
-$s$.<footnote>The episode ends at time $t$ with probability $(1-\gamma)\gamma^t$,
-which is exactly the weight on $\Pr[s_t = s]$.</footnote>
+Another way to read it: modify the process so that, at every step, with
+probability $1-\gamma$ it *restarts* from a fresh state $s \sim p_0$ instead of
+following $p$. That process runs forever, and $\delta$ is its stationary
+distribution, i.e., the long-run fraction of time it spends in each
+state.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>A
+related reading *ends* the episode with probability $1-\gamma$ at each step,
+e.g., by moving to an absorbing state with zero reward. Then $\delta(s)$ is
+$(1-\gamma)$ times the expected number of visits to $s$ before the episode ends,
+or, equivalently, the probability that $s$ is the last state visited (the
+episode ends right after time $t$ with probability $(1-\gamma)\gamma^t$, which
+is exactly the weight on $\Pr[s_t = s]$). It is *not* the stationary
+distribution of the chain with the absorbing state, which puts all its mass
+on the absorbing state. The restart version avoids that confusion, and its
+stationarity condition is the balance equation below, verbatim.</footnote>
 In the program, we don't compute $\delta$ from the infinite sum. Instead, it is
 the unique solution to the *balance equations*:<footnote>Sum the balance equations
 below over $s'$: the total mass $m = \sum_{s} \delta(s)$ satisfies
