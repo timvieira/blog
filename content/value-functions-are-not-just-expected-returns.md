@@ -48,7 +48,7 @@ the same scale as $r$. It doesn't change which policy is best.</footnote>)
 discounted return,
 
 $$
-J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right],
+J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right]
 $$
 
 where $s_0 \sim p_0$, $a_t \sim \pi(\cdot \mid s_t)$, and $s_{t+1} \sim
@@ -58,15 +58,15 @@ The usual story introduces the value function $V_\pi(s)$ as the expected
 return starting from state $s$, shows that it satisfies the Bellman equation,
 
 $$
-V_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, V_\pi(s') \right),
+V_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, V_\pi(s') \right)
 $$
 
 and defines
 
 $$
 \begin{align*}
-Q_\pi(s,a) &= r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, V_\pi(s'), \\
-A_\pi(s,a) &= Q_\pi(s,a) - V_\pi(s).
+Q_\pi(s,a) &= r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, V_\pi(s') \\
+A_\pi(s,a) &= Q_\pi(s,a) - V_\pi(s)
 \end{align*}
 $$
 
@@ -82,30 +82,48 @@ Let's see where it comes from instead, and why it keeps showing up.
 
 If we were writing *a program* to compute $J(\pi)$, we wouldn't simulate
 infinitely long trajectories. We'd compute how often the policy visits each
-state, a distribution $\boldsymbol{\delta}$ over
-states,<footnote>Notation: a bold lowercase letter is a vector with one entry
-per state (e.g., $\boldsymbol{\delta}$ has entries $\delta(s)$, and
-$\mathbf{v}_\pi$ has entries $V_\pi(s)$), and a bold uppercase letter is a
-matrix.</footnote> and average the rewards under it:<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
+state, and average the rewards under that distribution. Vectors and matrices
+make this compact: a bold lowercase letter is a vector with one entry per
+state, and a bold uppercase letter is a matrix. For a fixed policy, collect
+the expected reward in each state and the probability of moving from $s$ to
+$s'$ in one step,
 
 $$
-J(\pi) = \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a).
+r_\pi(s) = \sum_a \pi(a \mid s)\, r(s,a)
+\qquad
+P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)
 $$
 
-The distribution $\boldsymbol{\delta}$ is called the (discounted) *occupancy
-measure*. We don't need a formula for it, because it is the unique solution to
-the *balance equations*, one for each state $s'$:
+into the vector $\mathbf{r}_\pi$ and the matrix $\mathbf{P}_\pi$, and write
+$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$. Then
+
+```python
+def J(π):
+    δ = solve(I - γ * P_π.T, b)     # how often each state is visited
+    return δ @ r_π                  # the average reward under δ
+```
+
+In math, $J(\pi) = \boldsymbol{\delta}^\top \mathbf{r}_\pi$, where
+$\boldsymbol{\delta}$ is the unique solution to the *balance
+equations*,<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
 
 $$
-\delta(s') = (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a).
+\boldsymbol{\delta} = \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta}
 $$
 
-The probability mass in state $s'$ either arrived by a restart, $(1-\gamma)\,
-p_0(s')$, or flowed in along a transition (possibly from $s'$ itself). The
-restart is literal: $\boldsymbol{\delta}$ is the stationary distribution of the
-process that, at every step, jumps to a fresh state $s \sim p_0$ with
-probability $1-\gamma$, and otherwise follows $\pi$ and
-$p$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>Equivalently,
+The vector $\boldsymbol{\delta}$ is called the (discounted) *occupancy
+measure*. Read the balance equations one entry at a time,
+
+$$
+\delta(s') = b(s') + \gamma \sum_s \delta(s)\, P_\pi(s, s')
+$$
+
+and they say that the probability mass in state $s'$ either arrived by a
+restart, $b(s') = (1-\gamma)\, p_0(s')$, or flowed in along a transition
+(possibly from $s'$ itself). The restart is literal: $\boldsymbol{\delta}$ is
+the stationary distribution of the process that, at every step, jumps to a
+fresh state $s \sim p_0$ with probability $1-\gamma$, and otherwise follows
+$\pi$ and $p$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>Equivalently,
 $\delta(s) = (1-\gamma) \sum_{t=0}^\infty \gamma^t \Pr[s_t = s]$: a visit at time
 $t$ counts $\gamma^t$, and the factor $(1-\gamma)$ makes the weights sum to
 one.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_series" title="test_occupancy_series" class="verified" target="_blank">✓</a> Summing the balance equations over $s'$
@@ -118,25 +136,17 @@ with zero reward. Then $\delta(s)$ is $(1-\gamma)$ times the expected number of
 visits to $s$ before the episode ends. That is *not* the stationary
 distribution of the chain with the absorbing state, which puts all its mass on
 the absorbing state, so the restart version is the one to keep in
-mind.</footnote> In code, it's one linear solve:
-
-```python
-def J(π):
-    δ = solve(I - γ * P_π.T, (1-γ) * p0)     # the balance equations
-    return sum(δ[s] * π[s,a] * r[s,a] for s in S for a in A)
-```
-
-where $P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)$ is the probability
-of moving from $s$ to $s'$ in one step.
+mind.</footnote>
 
 Putting the two pieces together gives policy optimization as a constrained
-optimization problem:
+optimization problem, where the policy enters through $\mathbf{r}_\pi$ and
+$\mathbf{P}_\pi$:
 
 $$
 \begin{align*}
-\underset{\pi}{\text{argmax}}\ & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
+\underset{\pi}{\text{argmax}}\ & \boldsymbol{\delta}^\top \mathbf{r}_\pi \\
 \text{s.t.} \quad
-\delta(s') &= (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) \quad \forall s'
+\boldsymbol{\delta} &= \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta}
 \end{align*}
 $$
 
@@ -156,92 +166,74 @@ constraint until the policy needs optimizing.)
 
 #### The Lagrangian
 
-Attach a multiplier $\lambda(s')$ to each balance equation. Writing $b(s') =
-(1-\gamma)\,p_0(s')$ for the mass that enters $s'$ by restarting,
+Attach a multiplier $\lambda(s')$ to each balance equation, i.e., a vector
+$\boldsymbol{\lambda}$ of multipliers:
 
 $$
-\begin{align*}
-& \mathcal{L}(\pi, \boldsymbol{\delta}, \boldsymbol{\lambda}) = \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
-& \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) - \delta(s') \Big).
-\end{align*}
+\mathcal{L}(\pi, \boldsymbol{\delta}, \boldsymbol{\lambda})
+= \boldsymbol{\delta}^\top \mathbf{r}_\pi
++ \boldsymbol{\lambda}^\top \left( \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} \right)
 $$
 
 Let's look at the conditions $\nabla \mathcal{L} = 0$ one variable type at a
-time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagrangian_gradients" title="test_lagrangian_gradients" class="verified" target="_blank">✓</a>
+time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagrangian_gradients" title="test_lagrangian_gradients, test_vector_form" class="verified" target="_blank">✓</a>
 
 **Multipliers** ($\boldsymbol{\lambda}$): Setting the gradient with respect to the
 multipliers to zero gives back the constraints,
 
 $$
-\nabla_{\! \lambda(s')} \mathcal{L} = 0
+\nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} = 0
 \quad\Leftrightarrow\quad
-\delta(s') = b(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a).
+\boldsymbol{\delta} = (\mathbf{I} - \gamma \mathbf{P}_\pi^\top)^{-1}\, \mathbf{b}
 $$
 
 So $\boldsymbol{\delta}$ must be the occupancy measure of $\pi$, which we'll call
 $\boldsymbol{\delta}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_forward_pass_is_occupancy" title="test_forward_pass_is_occupancy" class="verified" target="_blank">✓</a>
 This is the *forward pass*: it computes the intermediate variables from the
-inputs. In vector form, it's the linear system
-$(\mathbf{I} - \gamma \mathbf{P}_\pi^\top)\, \boldsymbol{\delta} = \mathbf{b}$.
+inputs.
 
-**Intermediate variables** ($\boldsymbol{\delta}$): Setting the gradient with respect to the
-intermediate variables to zero tells us what to do with the multipliers.
+**Intermediate variables** ($\boldsymbol{\delta}$): Setting the gradient with
+respect to the intermediate variables to zero tells us what to do with the
+multipliers,
 
 $$
-\begin{align*}
-0 &= \nabla_{\! \delta(s)} \mathcal{L} \\
-&= \sum_a \pi(a \mid s) \Big( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \Big) - \lambda(s) \\
-&\Updownarrow \\
-\lambda(s) &= \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \right)
-\end{align*}
+\nabla_{\!\boldsymbol{\delta}} \mathcal{L} = \mathbf{r}_\pi + \gamma\, \mathbf{P}_\pi \boldsymbol{\lambda} - \boldsymbol{\lambda} = 0
+\quad\Leftrightarrow\quad
+\boldsymbol{\lambda} = (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
 $$
 
-*Key observation*: The last equation should look very familiar. It is
+Written out one entry at a time, the condition is
+
+$$
+\lambda(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, \lambda(s') \right)
+$$
+
+*Key observation*: This equation should look very familiar. It is
 *exactly* the Bellman equation! Its unique solution is $\boldsymbol{\lambda} =
-\mathbf{v}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_backward_pass_is_policy_evaluation" title="test_backward_pass_is_policy_evaluation" class="verified" target="_blank">✓</a>
+\mathbf{v}_\pi$, the vector of values $V_\pi(s)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_backward_pass_is_policy_evaluation" title="test_backward_pass_is_policy_evaluation" class="verified" target="_blank">✓</a>
 Policy evaluation is the *backward pass*: it propagates credit from the rewards
-back to the states that lead to them. In vector form, it's the linear system
-$(\mathbf{I} - \gamma \mathbf{P}_\pi)\, \boldsymbol{\lambda} = \mathbf{r}_\pi$, where $r_\pi(s) = \sum_a \pi(a \mid s)
-r(s,a)$. Notice the transpose: the forward pass pushes probability mass forward
-along transitions ($\mathbf{P}_\pi^\top$), and the backward pass pulls credit backward
-along the same transitions ($\mathbf{P}_\pi$).
+back to the states that lead to them.
 
-**In vector notation.** For a fixed policy, the whole story fits in a few
-lines. Collect the restart masses $b(s) = (1-\gamma)\, p_0(s)$ into the vector $\mathbf{b}$,
-the expected reward in each state into $\mathbf{r}_\pi$, and the transition probabilities
-into the matrix $\mathbf{P}_\pi$. The Lagrangian is
-
-$$
-\mathcal{L}(\boldsymbol{\delta}, \boldsymbol{\lambda}) = \boldsymbol{\delta}^\top \mathbf{r}_\pi + \boldsymbol{\lambda}^\top \left( \mathbf{b} + \gamma \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} \right),
-$$
-
-and its two blocks of conditions are the forward pass and the backward pass,<a href="/blog/downloads/value-functions/test_value_functions.py#test_vector_form" title="test_vector_form" class="verified" target="_blank">✓</a>
-
-$$
-\begin{align*}
-\nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = \mathbf{b} + \gamma \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} = 0
-\quad&\Leftrightarrow\quad \boldsymbol{\delta} = (\mathbf{I} - \gamma \mathbf{P}_\pi^\top)^{-1}\, \mathbf{b}, \\
-\nabla_{\!\boldsymbol{\delta}} \mathcal{L} = \mathbf{r}_\pi + \gamma \mathbf{P}_\pi \boldsymbol{\lambda} - \boldsymbol{\lambda} = 0
-\quad&\Leftrightarrow\quad \boldsymbol{\lambda} = (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi.
-\end{align*}
-$$
-
-The transpose comes from the one term that couples the two blocks,
+Notice the transpose: the forward pass pushes probability mass forward along
+transitions ($\mathbf{P}_\pi^\top$), and the backward pass pulls credit
+backward along the same transitions ($\mathbf{P}_\pi$). It comes from the one
+term that couples the two blocks,
 $\gamma\, \boldsymbol{\lambda}^\top \mathbf{P}_\pi^\top \boldsymbol{\delta} = \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \boldsymbol{\lambda}$:
 differentiating it with respect to $\boldsymbol{\lambda}$ gives $\gamma \mathbf{P}_\pi^\top \boldsymbol{\delta}$, and
-with respect to $\boldsymbol{\delta}$ gives $\gamma \mathbf{P}_\pi \boldsymbol{\lambda}$.
+with respect to $\boldsymbol{\delta}$ gives $\gamma \mathbf{P}_\pi \boldsymbol{\lambda}$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_vector_form" title="test_vector_form" class="verified" target="_blank">✓</a>
 
 Also notice what's missing: $\boldsymbol{\delta}$ dropped out. The Lagrangian is linear in
 $\boldsymbol{\delta}$, so the multipliers don't depend on where the policy actually goes. We
 can evaluate a policy in states that it never visits. That's why the value
 function is a function of *every* state.
 
-**Input variables** ($\pi$): Here's where it pays off. The gradient with
-respect to the policy is
+**Input variables** ($\pi$): Here's where it pays off. The policy enters
+the Lagrangian only through $\mathbf{r}_\pi$ and $\mathbf{P}_\pi$, so its
+gradient is
 
 $$
 \nabla_{\! \pi(a \mid s)} \mathcal{L}
-= \delta(s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right),
+= \delta(s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
 $$
 
 which, once the forward and backward passes have set $\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$ and
@@ -256,7 +248,7 @@ care about:
 $$
 \frac{\partial J(\pi)}{\partial \pi(a \mid s)}
 = \nabla_{\! \pi(a \mid s)} \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \mathbf{v}_\pi)
-= \delta_\pi(s)\, Q_\pi(s,a).
+= \delta_\pi(s)\, Q_\pi(s,a)
 $$
 
 <details class="derivation" markdown="1">
@@ -272,7 +264,7 @@ because $\mathbf{I} - \gamma \mathbf{P}_\pi^\top$ is invertible):
 $$
 \frac{\partial J(\pi)}{\partial \pi(a \mid s)}
 = \nabla_{\! \pi(a \mid s)} \mathcal{L}
-+ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\partial \delta_\pi(s'')}{\partial \pi(a \mid s)}.
++ \sum_{s''} \nabla_{\! \delta(s'')} \mathcal{L} \cdot \frac{\partial \delta_\pi(s'')}{\partial \pi(a \mid s)}
 $$
 
 The second term is the annoying one: it needs the derivative of the occupancy
@@ -296,7 +288,7 @@ $$
 \begin{align*}
 \nabla_\theta J
 &= \sum_{s,a} \delta_\pi(s)\, Q_\pi(s,a)\, \nabla_\theta \pi_\theta(a \mid s) \\
-&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right],
+&= \mathbb{E}_{s \sim \delta_\pi,\, a \sim \pi}\left[ Q_\pi(s,a)\, \nabla_\theta \log \pi_\theta(a \mid s) \right]
 \end{align*}
 $$
 
@@ -336,7 +328,7 @@ $\nabla_{\mathbf{b}} J_\pi = \mathbf{v}_\pi$.<a href="/blog/downloads/value-func
 $$
 J_\pi(\mathbf{b}) = \mathbf{r}_\pi^\top (\mathbf{I} - \gamma \mathbf{P}_\pi^\top)^{-1} \mathbf{b}
 = \left( (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1} \mathbf{r}_\pi \right)^\top \mathbf{b}
-= \mathbf{v}_\pi^\top \mathbf{b},
+= \mathbf{v}_\pi^\top \mathbf{b}
 $$
 
 which is linear in $\mathbf{b}$ with gradient $\mathbf{v}_\pi$. <span class="qed">$\blacksquare$</span>
@@ -383,14 +375,14 @@ $$
 \begin{align*}
 & \mathcal{L}(\mu, \boldsymbol{\lambda}, \eta) = \sum_{s,a} \mu(s,a)\, r(s,a) \\
 & \quad + \sum_{s'} \lambda(s') \Big( b(s') + \gamma \sum_{s,a} \mu(s,a)\, p(s' \mid s, a) - \sum_a \mu(s',a) \Big) \\
-& \quad + \sum_{s,a} \eta(s,a)\, \mu(s,a).
+& \quad + \sum_{s,a} \eta(s,a)\, \mu(s,a)
 \end{align*}
 $$
 
 Setting $\nabla_{\mu(s,a)} \mathcal{L} = 0$ and solving for the slack gives
 
 $$
-\eta(s,a) = \lambda(s) - \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right).
+\eta(s,a) = \lambda(s) - \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
 $$
 
 The requirement that $\eta \ge 0$ turns this into a family of inequalities,
@@ -425,7 +417,7 @@ function.<a href="/blog/downloads/value-functions/test_value_functions.py#test_l
 Write $T$ for the Bellman optimality operator,
 
 $$
-(T\boldsymbol{\lambda})(s) = \max_a \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right).
+(T\boldsymbol{\lambda})(s) = \max_a \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
 $$
 
  The dual constraints
@@ -519,7 +511,7 @@ reward, and the balance multipliers $h$ satisfy the average-reward Bellman
 equation,<a href="/blog/downloads/value-functions/test_value_functions.py#test_average_reward_multiplier_is_gain" title="test_average_reward_multiplier_is_gain" class="verified" target="_blank">✓</a>
 
 $$
-g + h(s) = \max_a \left( r(s,a) + \sum_{s'} p(s' \mid s,a)\, h(s') \right).
+g + h(s) = \max_a \left( r(s,a) + \sum_{s'} p(s' \mid s,a)\, h(s') \right)
 $$
 
 I always found the extra $g$ in the average-reward Bellman equation a bit
