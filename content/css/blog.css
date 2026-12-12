@@ -1881,15 +1881,20 @@ pre::-webkit-scrollbar-thumb:hover {
 }
 
 /* Display math wider than the text column (e.g., on a phone) never widens the
-   page. The blog's template shrinks such an equation to fit (fitDisplayMath);
-   as a fallback (pages without that script), it can be swiped sideways, but
-   it never shows a scroll bar. */
+   page. The blog's template shrinks such an equation to fit (fitDisplayMath)
+   and marks it with data-fit-font-px; a fitted equation is never clipped, so
+   tall superscripts such as the bar of a transpose stay visible. As a fallback
+   (pages without that script), an equation can be swiped sideways, without a
+   scroll bar, and gets room above and below so that scripts are not clipped. */
 mjx-container[display="true"] {
+    max-width: 100%;
+}
+mjx-container[display="true"]:not([data-fit-font-px]) {
     overflow-x: auto;
     overflow-y: hidden;
-    max-width: 100%;
+    padding: 0.3em 0;
     scrollbar-width: none;
 }
-mjx-container[display="true"]::-webkit-scrollbar {
+mjx-container[display="true"]:not([data-fit-font-px])::-webkit-scrollbar {
     display: none;
 }
