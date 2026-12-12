@@ -125,6 +125,25 @@ def solve_dual_lp(M):
 # ----------------------------------------------------------------------------
 # Tests
 
+def test_program_for_J():
+    "The program for J in the post, verbatim, agrees with the definition of J."
+    M = MDP()
+    r, p, γ, p0 = M.r, M.P, M.gamma, M.p0
+    b = (1-γ) * p0                                 # restart mass
+    I = np.eye(len(b))
+
+    def J(π):                                      # arrays π[s,a], r[s,a], p[s,a,s']
+        r_π = np.einsum('sa,sa->s', π, r)          # expected reward in each state
+        P_π = np.einsum('sa,sat->st', π, p)        # one-step transition matrix
+        δ = np.linalg.solve(I - γ * P_π.T, b)      # how often each state is visited
+        return δ @ r_π                             # the average reward under δ
+
+    for _ in range(10):
+        π = M.random_policy()
+        assert np.isclose(J(π), M.J(π))
+        assert np.isclose(J(π), (1 - γ) * p0 @ M.V(π))
+
+
 def test_occupancy_and_utility():
     "delta_pi is a distribution, and both ways of computing J agree."
     M = MDP()

@@ -95,13 +95,20 @@ P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)
 $$
 
 into the vector $\mathbf{r}_\pi$ and the matrix $\mathbf{P}_\pi$, and write
-$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$. Then
+$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$. In code,
 
 ```python
-def J(π):
-    δ = solve(I - γ * P_π.T, b)     # how often each state is visited
-    return δ @ r_π                  # the average reward under δ
+b = (1-γ) * p0                                 # restart mass
+I = np.eye(len(b))
+
+def J(π):                                      # arrays π[s,a], r[s,a], p[s,a,s']
+    r_π = np.einsum('sa,sa->s', π, r)          # expected reward in each state
+    P_π = np.einsum('sa,sat->st', π, p)        # one-step transition matrix
+    δ = np.linalg.solve(I - γ * P_π.T, b)      # how often each state is visited
+    return δ @ r_π                             # the average reward under δ
 ```
+
+This program is tested.<a href="/blog/downloads/value-functions/test_value_functions.py#test_program_for_J" title="test_program_for_J" class="verified" target="_blank">✓</a>
 
 In math, $J(\pi) = \boldsymbol{\delta}^\top \mathbf{r}_\pi$, where
 $\boldsymbol{\delta}$ is the unique solution to the *balance
