@@ -206,21 +206,26 @@ def test_lagrangian_gradients():
 
 
 def test_vector_form():
-    """For a fixed policy:  L(delta, lam) = delta . r_pi + lam . (b + γ P_pi^T delta - delta),
-    with gradients  b + γ P_pi^T delta - delta  (forward)  and  r_pi + γ P_pi lam - lam  (backward),
-    and both passes are linear solves with transposed matrices."""
+    """For a fixed policy:  L(delta, lam) = delta^T r_pi + (b^T + γ delta^T P_pi - delta^T) lam,
+    with gradients  b + γ P_pi^T delta - delta  (forward)  and  r_pi + γ P_pi lam - lam  (backward).
+    Both passes use (I - γ P_pi)^{-1}, from the left and from the right, and they are the two
+    ways to group  J = b^T (I - γ P_pi)^{-1} r_pi."""
     M = MDP()
     γ = M.gamma
     pi = M.random_policy()
     P, r, b, I = M.P_pi(pi), M.r_pi(pi), (1 - γ) * M.p0, np.eye(M.S)
     d = M.rng.uniform(0, 1, M.S)
     lam = M.rng.normal(size=M.S)
-    Lvec = lambda d_, l_: d_ @ r + l_ @ (b + γ * P.T @ d_ - d_)
+    Lvec = lambda d_, l_: d_ @ r + (b + γ * d_ @ P - d_) @ l_
     assert np.isclose(Lvec(d, lam), M.L(pi, d, lam))                       # same Lagrangian
     assert np.allclose(fd_grad(lambda x: Lvec(d, x), lam), b + γ * P.T @ d - d, atol=1e-8)
     assert np.allclose(fd_grad(lambda x: Lvec(x, lam), d), r + γ * P @ lam - lam, atol=1e-8)
     assert np.allclose(np.linalg.solve(I - γ * P.T, b), M.occupancy(pi))   # forward pass
     assert np.allclose(np.linalg.solve(I - γ * P, r), M.V(pi))             # backward pass
+    G = np.linalg.inv(I - γ * P)
+    assert np.allclose(b @ G, M.occupancy(pi))                             # δ^T = b^T (I - γP)^{-1}
+    assert np.isclose((b @ G) @ r, M.J(pi))                                # group left: δ^T r_pi
+    assert np.isclose(b @ (G @ r), M.J(pi))                                # group right: b^T v_pi
 
 
 def test_forward_pass_is_occupancy():

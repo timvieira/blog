@@ -112,10 +112,11 @@ This program is tested.<a href="/blog/downloads/value-functions/test_value_funct
 
 In math, $J(\pi) = \boldsymbol{\delta}^\top \mathbf{r}_\pi$, where
 $\boldsymbol{\delta}$ is the unique solution to the *balance
-equations*,<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
+equations*, written, as usual for distributions, with $\boldsymbol{\delta}$ as a
+row vector that multiplies $\mathbf{P}_\pi$ from the left,<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
 
 $$
-\boldsymbol{\delta} = \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta}
+\boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
 $$
 
 The vector $\boldsymbol{\delta}$ is called the (discounted) *occupancy
@@ -153,7 +154,7 @@ $$
 \begin{align*}
 \underset{\pi}{\text{argmax}}\ & \boldsymbol{\delta}^\top \mathbf{r}_\pi \\
 \text{s.t.} \quad
-\boldsymbol{\delta} &= \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta}
+\boldsymbol{\delta}^\top &= \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
 \end{align*}
 $$
 
@@ -179,7 +180,7 @@ $\boldsymbol{\lambda}$ of multipliers:
 $$
 \mathcal{L}(\pi, \boldsymbol{\delta}, \boldsymbol{\lambda})
 = \boldsymbol{\delta}^\top \mathbf{r}_\pi
-+ \boldsymbol{\lambda}^\top \left( \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} \right)
++ \left( \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi - \boldsymbol{\delta}^\top \right) \boldsymbol{\lambda}
 $$
 
 Let's look at the conditions $\nabla \mathcal{L} = 0$ one variable type at a
@@ -189,9 +190,11 @@ time.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lagra
 multipliers to zero gives back the constraints,
 
 $$
-\nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = \mathbf{b} + \gamma\, \mathbf{P}_\pi^\top \boldsymbol{\delta} - \boldsymbol{\delta} = 0
+\nabla_{\!\boldsymbol{\lambda}} \mathcal{L} = 0
 \quad\Leftrightarrow\quad
-\boldsymbol{\delta} = (\mathbf{I} - \gamma \mathbf{P}_\pi^\top)^{-1}\, \mathbf{b}
+\boldsymbol{\delta}^\top = \mathbf{b}^\top + \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi
+\quad\Leftrightarrow\quad
+\boldsymbol{\delta}^\top = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}
 $$
 
 So $\boldsymbol{\delta}$ must be the occupancy measure of $\pi$, which we'll call
@@ -221,13 +224,21 @@ $$
 Policy evaluation is the *backward pass*: it propagates credit from the rewards
 back to the states that lead to them.
 
-Notice the transpose: the forward pass pushes probability mass forward along
-transitions ($\mathbf{P}_\pi^\top$), and the backward pass pulls credit
-backward along the same transitions ($\mathbf{P}_\pi$). It comes from the one
-term that couples the two blocks,
-$\gamma\, \boldsymbol{\lambda}^\top \mathbf{P}_\pi^\top \boldsymbol{\delta} = \gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \boldsymbol{\lambda}$:
-differentiating it with respect to $\boldsymbol{\lambda}$ gives $\gamma \mathbf{P}_\pi^\top \boldsymbol{\delta}$, and
-with respect to $\boldsymbol{\delta}$ gives $\gamma \mathbf{P}_\pi \boldsymbol{\lambda}$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_vector_form" title="test_vector_form" class="verified" target="_blank">✓</a>
+Notice that both passes use the same matrix, from opposite sides. The forward
+pass multiplies by $(\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}$ from the left,
+pushing probability mass forward along transitions, and the backward pass
+multiplies by it from the right, pulling credit backward along the same
+transitions. Both come from the one term that couples the two blocks,
+$\gamma\, \boldsymbol{\delta}^\top \mathbf{P}_\pi \boldsymbol{\lambda}$. In
+fact, the two passes are the two ways to group one product,
+
+$$
+J(\pi) = \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
+$$
+
+Grouping the left pair first gives $\boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$
+(forward), and grouping the right pair first gives $\mathbf{b}^\top
+\mathbf{v}_\pi$ (backward).<a href="/blog/downloads/value-functions/test_value_functions.py#test_vector_form" title="test_vector_form" class="verified" target="_blank">✓</a>
 
 Also notice what's missing: $\boldsymbol{\delta}$ dropped out. The Lagrangian is linear in
 $\boldsymbol{\delta}$, so the multipliers don't depend on where the policy actually goes. We
@@ -266,7 +277,7 @@ is zero, so $J(\pi) = \mathcal{L}(\pi, \boldsymbol{\delta}_\pi, \boldsymbol{\lam
 $\boldsymbol{\lambda}$. Differentiate both sides with respect to $\pi$, remembering that
 $\boldsymbol{\delta}_\pi$ depends on $\pi$ (by the
 [implicit function theorem](https://en.wikipedia.org/wiki/Implicit_function_theorem),
-because $\mathbf{I} - \gamma \mathbf{P}_\pi^\top$ is invertible):
+because $\mathbf{I} - \gamma \mathbf{P}_\pi$ is invertible):
 
 $$
 \frac{\partial J(\pi)}{\partial \pi(a \mid s)}
@@ -333,9 +344,9 @@ $\nabla_{\mathbf{b}} J_\pi = \mathbf{v}_\pi$.<a href="/blog/downloads/value-func
 <summary>Proof</summary>
 
 $$
-J_\pi(\mathbf{b}) = \mathbf{r}_\pi^\top (\mathbf{I} - \gamma \mathbf{P}_\pi^\top)^{-1} \mathbf{b}
-= \left( (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1} \mathbf{r}_\pi \right)^\top \mathbf{b}
-= \mathbf{v}_\pi^\top \mathbf{b}
+J_\pi(\mathbf{b}) = \boldsymbol{\delta}^\top \mathbf{r}_\pi
+= \mathbf{b}^\top (\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1}\, \mathbf{r}_\pi
+= \mathbf{b}^\top \mathbf{v}_\pi
 $$
 
 which is linear in $\mathbf{b}$ with gradient $\mathbf{v}_\pi$. <span class="qed">$\blacksquare$</span>
@@ -595,7 +606,8 @@ The value function does not have to be introduced as a definition.
 
 * The Bellman equation is the condition $\nabla_{\boldsymbol{\delta}} \mathcal{L} = 0$, and
   policy evaluation is the backward pass. The forward and backward passes are
-  linear systems with transposed matrices, because the constraints are cyclic.
+  linear solves with the same matrix, $\mathbf{I} - \gamma \mathbf{P}_\pi$, from
+  opposite sides, because the constraints are cyclic.
 
 * The policy gradient theorem is the Lagrangian's gradient with respect to the
   policy, once the forward and backward passes have run.
