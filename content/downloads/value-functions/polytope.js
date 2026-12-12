@@ -158,7 +158,7 @@
     el('line', { x1: sx(p[0]), y1: sy(p[1]), x2: sx(q[0]), y2: sy(q[1]), stroke: '#222', 'stroke-width': 1, 'stroke-dasharray': '1.5 3.5' }, svg);
     const L = q[1] < p[1] ? q : p;    // label near the lower-right end, below the line
     el('text', { x: sx(L[0]) - 4, y: sy(L[1]) + 16, 'text-anchor': 'end', 'font-size': 13, fill: '#222' }, svg).innerHTML =
-      '<tspan font-style="italic">b</tspan>ᵀ<tspan font-style="italic">λ</tspan> = <tspan font-style="italic">J</tspan>*';
+      '<tspan font-weight="bold">b</tspan>ᵀ<tspan font-weight="bold">λ</tspan> = <tspan font-style="italic">J</tspan>*';
   }
 
 
@@ -215,7 +215,7 @@
   el('path', { d: 'M0,-9.5 L2.6,-3.4 L9.2,-2.9 L4.2,1.5 L5.7,8 L0,4.6 L-5.7,8 L-4.2,1.5 L-9.2,-2.9 L-2.6,-3.4 Z',
                transform: `translate(${sx(Vs[0])},${sy(Vs[1])}) scale(1.1)`, fill: '#e67e22', stroke: '#fff', 'stroke-width': 0.8 }, svg);
   el('text', { x: sx(Vs[0]) + 12, y: sy(Vs[1]) + 22, 'font-size': 15, fill: '#b35900' }, svg).innerHTML =
-    '<tspan font-style="italic">V</tspan>*';
+    '<tspan font-weight="bold">v</tspan>*';
 
   // ---- Controls and readout
   const controls = document.createElement('div'); controls.className = 'controls'; root.appendChild(controls);
@@ -258,7 +258,7 @@
         `<i>λ</i>(<i>s</i>${sub(s)}) ≥ <i>r</i>(<i>s</i>${sub(s)}, <i>a</i>${sub(a)}) + <i>γ</i> Σ<sub><i>s′</i></sub> <i>p</i>(<i>s′</i> | <i>s</i>${sub(s)}, <i>a</i>${sub(a)}) <i>λ</i>(<i>s′</i>). ` +
         `On the line, it holds with equality. Every policy that always plays <i>a</i>${sub(a)} in <i>s</i>${sub(s)} ` +
         `has its value function on this line, along the highlighted edge of the polytope. ` +
-        `At <i>V</i>*, its slack is <i>η</i> = ${fmt(slack(Vs, s, a))}` +
+        `At <span style="font-weight:bold">v</span>*, its slack is <i>η</i> = ${fmt(slack(Vs, s, a))}` +
         (Math.abs(slack(Vs, s, a)) < 1e-9 ? ' (tight: the optimal policy plays this action).' : ' (loose: the optimal policy avoids this action).');
     } else {
       const sl4 = [];
@@ -267,9 +267,9 @@
         sl4.push(`<span class="${e >= -1e-9 ? 'ok' : 'bad'}"><i>η</i>(<i>s</i>${sub(s)},<i>a</i>${sub(a)}) = ${fmt(e)}</span>`);
       }
       info.innerHTML =
-        `<b>Policy</b> (circle): <i>J</i>(<i>π</i>) = <i>b</i>ᵀ<i>V<sub>π</sub></i> = ${(J < 0 ? "−" : "") + Math.abs(J).toFixed(3)} ≤ <i>J</i>* = ${Jstar.toFixed(3)}.<br>` +
+        `<b>Policy</b> (circle): <i>J</i>(<i>π</i>) = <span style="font-weight:bold">b</span>ᵀ<span style="font-weight:bold">v</span><sub><i>π</i></sub> = ${(J < 0 ? "−" : "") + Math.abs(J).toFixed(3)} ≤ <i>J</i>* = ${Jstar.toFixed(3)}.<br>` +
         `<b>Multipliers</b> (diamond, drag it): ${feas
-          ? `feasible, so <i>b</i>ᵀ<i>λ</i> = ${dot(b, lam).toFixed(3)} ≥ <i>J</i>*.`
+          ? `feasible, so <span style="font-weight:bold">b</span>ᵀ<span style="font-weight:bold">λ</span> = ${dot(b, lam).toFixed(3)} ≥ <i>J</i>*.`
           : `infeasible: some constraint is violated.`}<br>` + sl4.join(' &nbsp; ');
     }
     sl[0].value = pol[0]; sl[1].value = pol[1];
