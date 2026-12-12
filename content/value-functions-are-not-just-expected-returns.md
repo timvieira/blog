@@ -38,32 +38,24 @@ and hovering over it shows the name of the test.
 
 ### The Usual Story
 
-Let $\langle \mathcal{S}, \mathcal{A}, p_0, p, r, \gamma \rangle$ be a Markov
-decision process with finitely many states $\mathcal{S}$ and actions
-$\mathcal{A}$, an initial-state distribution $p_0(s)$, a transition
-distribution $p(s' \mid s, a)$, a reward $r(s,a)$, and a discount factor $0 \le
-\gamma < 1$. A policy $\pi(a \mid s)$ picks actions. A bold
-lowercase letter is a vector with one entry per state (e.g., $\mathbf{p}_0$ has
-entries $p_0(s)$), and a bold uppercase letter is a matrix. We want the policy with the
-largest (normalized<footnote>The factor $(1-\gamma)$ makes the weights
-$(1-\gamma)\gamma^t$ sum to one, so $J$ is a weighted *average* of rewards,
-on the same scale as $r$. It doesn't change which policy is best. Below, it
-gives the occupancy measure total mass one, and it ends up in exactly one
-place: the restart mass $\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$ on the right-hand side of the
-balance equations. The value function keeps its usual, unnormalized
-definition, so $J(\pi) = (1-\gamma) \sum_s p_0(s)\, V_\pi(s) = \sum_s b(s)\,
-V_\pi(s)$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a></footnote>) discounted return,
+Take a Markov decision process with finitely many states and actions: an
+initial-state distribution $p_0(s)$, transition probabilities $p(s' \mid s,
+a)$, rewards $r(s,a)$, and a discount factor $0 \le \gamma < 1$. A policy
+$\pi(a \mid s)$ picks actions, and we want the policy with the largest
+(normalized<footnote>The factor $(1-\gamma)$ makes the weights
+$(1-\gamma)\gamma^t$ sum to one, so $J$ is a weighted *average* of rewards, on
+the same scale as $r$. It doesn't change which policy is best.</footnote>)
+discounted return,
 
 $$
 J(\pi) = (1-\gamma)\, \mathbb{E}\left[ \sum_{t=0}^\infty \gamma^t \, r(s_t, a_t) \right],
 $$
 
-where the expectation is over trajectories with $s_0 \sim p_0$, $a_t \sim
-\pi(\cdot \mid s_t)$, and $s_{t+1} \sim p(\cdot \mid s_t, a_t)$.
+where $s_0 \sim p_0$, $a_t \sim \pi(\cdot \mid s_t)$, and $s_{t+1} \sim
+p(\cdot \mid s_t, a_t)$.
 
 The usual story introduces the value function $V_\pi(s)$ as the expected
-return starting from state $s$ (we'll write $\mathbf{v}_\pi$ for the vector of
-these values), shows that it satisfies the Bellman equation,
+return starting from state $s$, shows that it satisfies the Bellman equation,
 
 $$
 V_\pi(s) = \sum_a \pi(a \mid s) \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s, a) \, V_\pi(s') \right),
@@ -78,7 +70,7 @@ A_\pi(s,a) &= Q_\pi(s,a) - V_\pi(s).
 \end{align*}
 $$
 
- Then come the theorems:
+Then come the theorems:
 the policy gradient theorem, policy improvement, the linear programming
 formulation, ... each with its own proof and its own bag of tricks.
 
@@ -88,58 +80,63 @@ Let's see where it comes from instead, and why it keeps showing up.
 
 ## Value Functions by the Method of Lagrange Multipliers
 
-If we were writing *a program* to compute $J(\pi)$, we wouldn't sum over
-infinitely long trajectories. We'd compute how often each state is visited, and
-average the rewards under that distribution:
+If we were writing *a program* to compute $J(\pi)$, we wouldn't simulate
+infinitely long trajectories. We'd compute how often the policy visits each
+state, a distribution $\boldsymbol{\delta}$ over
+states,<footnote>Notation: a bold lowercase letter is a vector with one entry
+per state (e.g., $\boldsymbol{\delta}$ has entries $\delta(s)$, and
+$\mathbf{v}_\pi$ has entries $V_\pi(s)$), and a bold uppercase letter is a
+matrix.</footnote> and average the rewards under it:<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
+
+$$
+J(\pi) = \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a).
+$$
+
+The distribution $\boldsymbol{\delta}$ is called the (discounted) *occupancy
+measure*. We don't need a formula for it, because it is the unique solution to
+the *balance equations*, one for each state $s'$:
+
+$$
+\delta(s') = (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a).
+$$
+
+The probability mass in state $s'$ either arrived by a restart, $(1-\gamma)\,
+p_0(s')$, or flowed in along a transition (possibly from $s'$ itself). The
+restart is literal: $\boldsymbol{\delta}$ is the stationary distribution of the
+process that, at every step, jumps to a fresh state $s \sim p_0$ with
+probability $1-\gamma$, and otherwise follows $\pi$ and
+$p$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>Equivalently,
+$\delta(s) = (1-\gamma) \sum_{t=0}^\infty \gamma^t \Pr[s_t = s]$: a visit at time
+$t$ counts $\gamma^t$, and the factor $(1-\gamma)$ makes the weights sum to
+one.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_series" title="test_occupancy_series" class="verified" target="_blank">✓</a> Summing the balance equations over $s'$
+gives the same normalization: the total mass $m = \sum_s \delta(s)$ satisfies
+$m = (1-\gamma) + \gamma m$, so $m = 1$, and we never need to add a sum-to-one
+constraint (but see the average-reward case
+<a href="#vf-generalizations">below</a>). A related reading *ends* the episode
+with probability $1-\gamma$ at each step, e.g., by moving to an absorbing state
+with zero reward. Then $\delta(s)$ is $(1-\gamma)$ times the expected number of
+visits to $s$ before the episode ends. That is *not* the stationary
+distribution of the chain with the absorbing state, which puts all its mass on
+the absorbing state, so the restart version is the one to keep in
+mind.</footnote> In code, it's one linear solve:
 
 ```python
 def J(π):
-    δ = solve(I - γ * P_π.T, (1-γ) * p0)     # how often each state is visited
+    δ = solve(I - γ * P_π.T, (1-γ) * p0)     # the balance equations
     return sum(δ[s] * π[s,a] * r[s,a] for s in S for a in A)
 ```
 
 where $P_\pi(s, s') = \sum_a \pi(a \mid s)\, p(s' \mid s, a)$ is the probability
-of moving from $s$ to $s'$ in one step. The intermediate variable $\boldsymbol{\delta}$ is the
-(discounted) *occupancy measure*,
+of moving from $s$ to $s'$ in one step.
 
-$$
-\delta(s) = (1-\gamma) \sum_{t=0}^\infty \gamma^t \Pr[s_t = s].
-$$
-
-It measures how much time the policy spends in state $s$, where a visit at time
-$t$ counts $\gamma^t$. The factor $(1-\gamma)$ makes it a probability
-distribution over states.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility, test_occupancy_series" class="verified" target="_blank">✓</a>
-Another way to read it: modify the process so that, at every step, with
-probability $1-\gamma$ it *restarts* from a fresh state $s \sim p_0$ instead of
-following $p$. That process runs forever, and $\boldsymbol{\delta}$ is its stationary
-distribution, i.e., the long-run fraction of time it spends in each
-state.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_is_restart_stationary" title="test_occupancy_is_restart_stationary" class="verified" target="_blank">✓</a><footnote>A
-related reading *ends* the episode with probability $1-\gamma$ at each step,
-e.g., by moving to an absorbing state with zero reward. Then $\delta(s)$ is
-$(1-\gamma)$ times the expected number of visits to $s$ before the episode ends,
-or, equivalently, the probability that $s$ is the last state visited (the
-episode ends right after time $t$ with probability $(1-\gamma)\gamma^t$, which
-is exactly the weight on $\Pr[s_t = s]$). It is *not* the stationary
-distribution of the chain with the absorbing state, which puts all its mass
-on the absorbing state. The restart version avoids that confusion, and its
-stationarity conditions are the balance equations below.</footnote>
-In the program, we don't compute $\boldsymbol{\delta}$ from the infinite sum. Instead, it is
-the unique solution to the *balance equations*:<footnote>Sum the balance equations
-below over $s'$: the total mass $m = \sum_{s} \delta(s)$ satisfies
-$m = (1-\gamma) + \gamma m$, so $m = 1$. That's why we never need
-to add a sum-to-one constraint (but see the average-reward case
-<a href="#vf-generalizations">below</a>).</footnote> the probability mass in
-state $s'$ either arrived by a restart, $(1-\gamma)\, p_0(s')$, or flowed in along
-a transition (possibly from $s'$ itself).
-
-Here's the same computation, written as a constrained optimization problem
-with one balance constraint for each state $s'$:
+Putting the two pieces together gives policy optimization as a constrained
+optimization problem:
 
 $$
 \begin{align*}
 \underset{\pi}{\text{argmax}}\ & \sum_{s,a} \delta(s)\, \pi(a \mid s)\, r(s,a) \\
 \text{s.t.} \quad
-\delta(s') &= (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a)
+\delta(s') &= (1-\gamma)\, p_0(s') + \gamma \sum_{s,a} \delta(s)\, \pi(a \mid s)\, p(s' \mid s, a) \quad \forall s'
 \end{align*}
 $$
 
@@ -147,9 +144,10 @@ The variables fall into three categories:
 
 * **input variables** ($\pi$): the policy.
 
-* **intermediate variables** ($\boldsymbol{\delta}$): defined by the balance equations.
-  These constraints are *cyclic*: $\delta(s')$ depends on $\delta(s)$, which
-  can depend on $\delta(s')$, so computing $\boldsymbol{\delta}$ takes a linear solve.
+* **intermediate variables** ($\boldsymbol{\delta}$): defined by the balance
+  equations. They are *cyclic* ($\delta(s')$ can depend on itself, through
+  other states), so computing $\boldsymbol{\delta}$ takes a linear solve rather
+  than a single sweep.
 
 * **output variable**: the expected reward under $\boldsymbol{\delta}$ and $\pi$.
 
@@ -350,6 +348,11 @@ which is linear in $\mathbf{b}$ with gradient $\mathbf{v}_\pi$. <span class="qed
 So $V_\pi(s)$ is how much the return goes up if a little extra probability mass
 shows up in state $s$. That's precisely the informal meaning of "the value of
 being in state $s$," but now it's a *derivative*, not a definition.
+
+This is also where the $(1-\gamma)$ in $J$ went. The value function keeps its
+usual, unnormalized definition, and the factor lives in the restart mass
+$\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J(\pi) = \mathbf{b}^\top
+\mathbf{v}_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_occupancy_and_utility" title="test_occupancy_and_utility" class="verified" target="_blank">✓</a>
 
 
 ## The Optimal Value Function Is the Optimal Multiplier
