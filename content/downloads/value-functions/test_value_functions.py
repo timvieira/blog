@@ -557,6 +557,64 @@ def test_policy_iteration_is_block_coordinate():
     assert len(Js) < 20
 
 
+def test_actor_critic_bias():
+    """With critic multipliers λ, the actor steps along ∂L/∂π(a|s) = δ_π(s) q_λ(s,a).  Its error is
+    the indirect effect: dJ_π/dπ(a|s) - δ_π(s) q_λ(s,a) = γ δ_π(s) Σ_s' p(s'|s,a) (M_π e)(s'),
+    where e = r_π + γ P_π λ - λ = ∂_δ L is the critic's expected TD error, and M_π e = v_π - λ."""
+    M = MDP()
+    π = M.policy()
+    δ, v, γ = M.δ_π(π), M.v_π(π), M.γ
+    M_π = np.linalg.inv(M.I - γ * M.P_π(π))
+    λ = v + M.rng.normal(size=M.S)                         # an imperfect critic
+    e = M.r_π(π) + γ * M.P_π(π) @ λ - λ                    # expected TD error
+    assert np.allclose(e, M.grad_L(π, δ, λ)[1])            # = ∂_δ L
+    assert np.allclose(M_π @ e, v - λ)
+    actor = M.grad_L(π, δ, λ)[0]                           # δ_π(s) q_λ(s,a)
+    bias = γ * δ[:, None] * (M.p @ (M_π @ e))
+    assert np.allclose(fd_grad(M.J, π) - actor, bias, atol=1e-8)
+
+
+def test_critic_sweeps():
+    """K sweeps of the backward pass, λ <- r_π + γ P_π λ, shrink v_π - λ by γ per sweep in the max
+    norm, so the actor's bias is at most γ^(K+1) δ_π(s) ‖v_π - λ_0‖∞.  K = ∞ is exact."""
+    M = MDP()
+    π = M.policy()
+    δ, v, γ = M.δ_π(π), M.v_π(π), M.γ
+    λ = λ0 = np.zeros(M.S)
+    for K in range(1, 60):
+        λ = M.r_π(π) + γ * M.P_π(π) @ λ
+        bias = δ[:, None] * (M.q_π(π) - M.q(λ))
+        assert np.all(np.abs(bias) <= γ**(K + 1) * δ[:, None] * np.abs(v - λ0).max() + 1e-12)
+
+
+def test_compatible_critic():
+    """For π_θ, the actor uses the critic only through Σ_{s,a} μ(s,a) q̂(s,a) d log π_θ(a|s)/dθ,
+    with μ = δ_π π.  Critic errors orthogonal to the scores under μ are invisible, and the critic
+    q̂ = wᵀ d log π_θ/dθ, fit to q_π by least squares weighted by μ, gives the exact gradient
+    though q̂ ≠ q_π."""
+    M = MDP()
+    F = M.rng.normal(size=(M.S, M.A, 3))                   # log-linear policy, 3 parameters
+    def policy(θ):
+        z = F @ θ
+        return softmax(z, axis=1)
+    θ = M.rng.normal(size=3)
+    π = policy(θ)
+    μ = M.δ_π(π)[:, None] * π
+    ψ = F - np.einsum('sa,sak->sk', π, F)[:, None, :]      # scores d log π_θ(a|s)/dθ
+    actor = lambda q_hat: np.einsum('sa,sak,sa->k', μ, ψ, q_hat)
+    exact = fd_grad(lambda θ_: M.J(policy(θ_)), θ)
+    q = M.q_π(π)
+    assert np.allclose(actor(q), exact, atol=1e-7)
+    w = np.linalg.solve(np.einsum('sa,sak,saj->kj', μ, ψ, ψ), actor(q))
+    q_hat = ψ @ w                                          # the compatible critic
+    assert not np.allclose(q_hat, q)
+    assert np.allclose(actor(q_hat), exact, atol=1e-7)
+    err = M.rng.normal(size=q.shape)                       # an error orthogonal to the scores
+    c = np.linalg.solve(np.einsum('sa,sak,saj->kj', μ, ψ, ψ), actor(err))
+    err -= ψ @ c
+    assert np.allclose(actor(q + err), exact, atol=1e-7)
+
+
 # ----------------------------------------------------------------------------
 # Generalizations
 

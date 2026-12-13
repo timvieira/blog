@@ -660,8 +660,99 @@ the gradient, and greedy steps don't care about scale. The steps reach the
 optimum of the linear program, and $J_\pi$ never decreases along the way (that's
 the policy improvement theorem).<a href="/blog/downloads/value-functions/test_value_functions.py#test_policy_iteration_is_block_coordinate" title="test_policy_iteration_is_block_coordinate" class="verified" target="_blank">✓</a>
 
+#### Actor–Critic Methods Solve the Backward Pass Inexactly
+
 Policy *gradient* methods make the same two solves, then take a gradient step
-on the policy instead of maximizing.
+on the policy instead of maximizing. Actor–critic methods relax the second
+solve. A *critic* keeps an estimate $\boldsymbol{\lambda}$ of the multipliers
+and improves it incrementally (e.g., by temporal-difference learning), and an
+*actor* steps along the partial derivative
+
+$$
+\frac{\partial \mathcal{L}}{\partial \pi(a \mid s)} = \delta_\pi(s)\, q_{\boldsymbol{\lambda}}(s,a),
+\qquad
+q_{\boldsymbol{\lambda}}(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s')
+$$
+
+How wrong is this step when the critic is wrong? The total derivative already
+told us: the error is the indirect effect, and its coefficient is
+$\partial_{\boldsymbol{\delta}} \mathcal{L} = \mathbf{r}_\pi + \gamma \mathbf{P}_\pi
+\boldsymbol{\lambda} - \boldsymbol{\lambda}$, which is the critic's expected
+temporal-difference error. Call it $\mathbf{e}$.
+
+<div class="theorem" markdown="1">
+
+**Proposition (critic bias):** For any policy $\pi$ and any multipliers
+$\boldsymbol{\lambda}$,<a href="/blog/downloads/value-functions/test_value_functions.py#test_actor_critic_bias" title="test_actor_critic_bias" class="verified" target="_blank">✓</a>
+
+$$
+\frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)} - \delta_\pi(s)\, q_{\boldsymbol{\lambda}}(s,a)
+= \gamma\, \delta_\pi(s) \sum_{s'} p(s' \mid s,a)\, (\mathbf{M}_\pi \mathbf{e})(s')
+$$
+
+where $\mathbf{M}_\pi \mathbf{e} = \mathbf{v}_\pi - \boldsymbol{\lambda}$.
+
+<details class="derivation" markdown="1">
+<summary>Proof</summary>
+
+$\mathbf{M}_\pi \mathbf{e} = \mathbf{M}_\pi \big(\mathbf{r}_\pi - (\mathbf{I} -
+\gamma \mathbf{P}_\pi) \boldsymbol{\lambda}\big) = \mathbf{v}_\pi -
+\boldsymbol{\lambda}$. By the policy gradient theorem, the left side is
+$\delta_\pi(s) \big(q_\pi(s,a) - q_{\boldsymbol{\lambda}}(s,a)\big)$, and
+$q_\pi(s,a) - q_{\boldsymbol{\lambda}}(s,a) = \gamma \sum_{s'} p(s' \mid s,a)
+\big(v_\pi(s') - \lambda(s')\big)$.
+<span class="qed">$\blacksquare$</span>
+
+</details>
+
+</div>
+
+The critic's temporal-difference errors reach the actor through the successor
+representation, so an error in one state biases the policy in every state that
+leads to it. The bias vanishes exactly when the critic has solved the backward
+pass, $\mathbf{e} = \mathbf{0}$.
+
+**Two timescales.** This is why actor–critic methods run the critic on a faster
+timescale than the actor ([Konda and Tsitsiklis, 1999](https://papers.nips.cc/paper_files/paper/1999/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html)).
+At $\boldsymbol{\delta} = \boldsymbol{\delta}_\pi$, the constraint term is zero,
+so $\mathcal{L}$ doesn't depend on $\boldsymbol{\lambda}$ at all. The critic
+isn't optimizing anything; it's solving the stationarity condition
+$\partial_{\boldsymbol{\delta}} \mathcal{L} = 0$, and the actor's step is the
+gradient of $J_\pi$ only once that holds. A slow actor sees a critic that has
+nearly caught up with the current policy. Each exact sweep of the backward
+pass, $\boldsymbol{\lambda} \leftarrow \mathbf{r}_\pi + \gamma \mathbf{P}_\pi
+\boldsymbol{\lambda}$, shrinks $\mathbf{v}_\pi - \boldsymbol{\lambda}$ by a
+factor of $\gamma$ (in the max norm), so after $K$ sweeps from
+$\boldsymbol{\lambda}_0$ the bias is at most $\gamma^{K+1}\, \delta_\pi(s)\,
+\lVert \mathbf{v}_\pi - \boldsymbol{\lambda}_0 \rVert_\infty$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_critic_sweeps" title="test_critic_sweeps" class="verified" target="_blank">✓</a>
+Policy iteration is the limit $K = \infty$, with a greedy step for the actor.
+This is a different algorithm from the saddle-point methods in
+[Other Methods for Optimization?](#other-methods-for-optimization), where the
+critic plays against the actor on the linear program; here it solves an
+equation for it.
+
+**Which critic errors matter.** With a parameterized policy $\pi_\theta$, the
+actor uses the critic's $\hat{q}$ only through
+
+$$
+\sum_{s,a} \mu(s,a)\, \hat{q}(s,a)\, \frac{\mathrm{d} \log \pi_\theta(a \mid s)}{\mathrm{d} \theta},
+\qquad \mu(s,a) = \delta_\pi(s)\, \pi_\theta(a \mid s)
+$$
+
+an inner product of $\hat{q}$ with the score features $\mathrm{d} \log
+\pi_\theta(a \mid s) / \mathrm{d}\theta$, weighted by the occupancy measure.
+Any error $q_\pi - \hat{q}$ that is orthogonal to the scores under that
+weighting is invisible to the actor. This is the parameterized version of the
+*Where's the advantage?* paragraph above, where an error that was the same for
+every action was invisible. So the critic only needs the projection of
+$q_\pi$ onto the scores, and a critic built from the scores themselves,
+$\hat{q} = \mathbf{w}^\top \mathrm{d} \log \pi_\theta / \mathrm{d}\theta$, fit to
+$q_\pi$ by least squares weighted by $\mu$, gives the exact gradient even though
+$\hat{q} \ne q_\pi$.<a href="/blog/downloads/value-functions/test_value_functions.py#test_compatible_critic" title="test_compatible_critic" class="verified" target="_blank">✓</a> These are the *compatible* features of
+[Sutton et al. (1999)](https://papers.nips.cc/paper_files/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html),
+and Konda and Tsitsiklis build their critics on this projection. Notice the
+weighting: the critic's regression is weighted by the primal variable
+$\boldsymbol{\delta}_\pi$.
 
 
 <div id="vf-generalizations"></div>
