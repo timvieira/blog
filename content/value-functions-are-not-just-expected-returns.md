@@ -267,6 +267,27 @@ Grouping the left pair first gives $\boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$
 (forward), and grouping the right pair first gives $\mathbf{b}^\top
 \mathbf{v}_\pi$ (backward).<a href="/blog/downloads/value-functions/test_value_functions.py#test_vector_form" title="test_vector_form" class="verified" target="_blank">✓</a>
 
+The shared matrix has a name of its own. $\mathbf{M}_\pi = (\mathbf{I} -
+\gamma \mathbf{P}_\pi)^{-1} = \sum_{t=0}^\infty \gamma^t \mathbf{P}_\pi^t$ is
+the *successor representation* (Dayan, 1993): $M_\pi(s, s')$ is the expected
+discounted number of visits to $s'$ starting from $s$. Each row of
+$\mathbf{M}_\pi$, times $1-\gamma$, is the occupancy measure of a run that
+starts in that row's state, and $\boldsymbol{\delta}_\pi^\top = \mathbf{b}^\top
+\mathbf{M}_\pi$ mixes the rows by the start distribution. Each column says how
+much the values depend on the reward in that column's state, $\mathbf{v}_\pi =
+\mathbf{M}_\pi \mathbf{r}_\pi$. Its entries are derivatives of both passes,
+
+$$
+M_\pi(s, s') = \frac{d\delta_\pi(s')}{db(s)} = \frac{dv_\pi(s)}{dr_\pi(s')}
+$$
+
+so the forward and backward passes are two readings of one table. If the
+rewards are linear in features, $\mathbf{r}_\pi = \boldsymbol{\Phi}
+\mathbf{w}$, then $\mathbf{v}_\pi = \boldsymbol{\Psi}_\pi \mathbf{w}$, where
+$\boldsymbol{\Psi}_\pi = \mathbf{M}_\pi \boldsymbol{\Phi}$ are the *successor
+features* of Barreto et al. (2017), who put the features on transitions
+$(s, a, s')$ rather than states.<a href="/blog/downloads/value-functions/test_value_functions.py#test_successor_representation" title="test_successor_representation" class="verified" target="_blank">✓</a>
+
 Also notice what's missing: $\boldsymbol{\delta}$ dropped out. The Lagrangian is linear in
 $\boldsymbol{\delta}$, so the multipliers don't depend on where the policy actually goes. We
 can evaluate a policy in states that it never visits. That's why the value
@@ -746,6 +767,15 @@ functions.
 
 > Tao Wang, Daniel Lizotte, Michael Bowling, and Dale Schuurmans. (2008)
 > [Dual Representations for Dynamic Programming](https://webdocs.cs.ualberta.ca/~dale/papers/dualdp.pdf).
+
+The successor representation is from Dayan, and successor features, which
+use it to transfer a policy's values to new reward weights, are from Barreto et al.
+
+> Peter Dayan. (1993)
+> Improving Generalization for Temporal Difference Learning: The Successor Representation. *Neural Computation*, 5(4), 613–624.
+
+> André Barreto, Will Dabney, Rémi Munos, Jonathan J. Hunt, Tom Schaul, Hado van Hasselt, and David Silver. (2017)
+> [Successor Features for Transfer in Reinforcement Learning](https://arxiv.org/abs/1606.05312). *NeurIPS*.
 
 The value polytope in the figure, and the fact that its walls are made of
 line segments, are from Dadashi et al.

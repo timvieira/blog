@@ -237,6 +237,29 @@ def test_vector_form():
     assert np.isclose(b @ (G @ r), M.J(π))                 # group right: bᵀ v_π
 
 
+def test_successor_representation():
+    """M_π = (I - γ P_π)⁻¹ = Σ_t γᵗ P_πᵗ is the successor representation: M_π(s, s') is the
+    expected discounted number of visits to s' starting from s.  δ_πᵀ = bᵀ M_π, v_π = M_π r_π,
+    and M_π(s, s') = dδ_π(s')/db(s) = dv_π(s)/dr_π(s').  With r_π = Φ w, v_π = Ψ_π w, where
+    Ψ_π = M_π Φ are the successor features."""
+    M = MDP()
+    π = M.policy()
+    P, r, b, γ = M.P_π(π), M.r_π(π), M.b, M.γ
+    M_π = np.linalg.inv(M.I - γ * P)
+    series = sum(γ**t * np.linalg.matrix_power(P, t) for t in range(500))
+    assert np.allclose(M_π, series)                        # expected discounted visits
+    assert np.allclose(M_π, M.I + γ * P @ M_π)             # a Bellman equation for M_π
+    assert np.allclose(b @ M_π, M.δ_π(π))                  # rows: occupancy measures
+    assert np.allclose(M_π @ r, M.v_π(π))                  # v_π = M_π r_π
+    v = lambda r_: np.linalg.solve(M.I - γ * P, r_)
+    assert np.allclose(fd_grad(lambda b_: M.δ_π(π, b_), b), M_π.T, atol=1e-6)  # dδ_π(s')/db(s)
+    assert np.allclose(fd_grad(v, r), M_π, atol=1e-6)      # dv_π(s)/dr_π(s')
+    Φ = M.rng.normal(size=(M.S, 3))
+    w = M.rng.normal(size=3)
+    Ψ = M_π @ Φ                                            # successor features
+    assert np.allclose(v(Φ @ w), Ψ @ w)                    # v_π = Ψ_π w when r_π = Φ w
+
+
 def test_forward_pass_is_occupancy():
     "∂_λ L = 0  <=>  δ = δ_π."
     M = MDP()
