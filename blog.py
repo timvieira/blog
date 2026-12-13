@@ -27,7 +27,8 @@ BLOG_DIR = Path(__file__).resolve().parent
 BLOG_CONTENT_DIR = BLOG_DIR / "content"
 BLOG_CSS_URL = "/blog/css/blog.css"
 
-SATELLITE_TEMPLATE_VARS = {"css_url": BLOG_CSS_URL, "blog_url": "https://timvieira.github.io/blog/"}
+SATELLITE_TEMPLATE_VARS = {"css_url": BLOG_CSS_URL, "verified_js_url": "/blog/js/verified.js",
+                           "blog_url": "https://timvieira.github.io/blog/"}
 
 DEFAULTS = {
     "content": "content",

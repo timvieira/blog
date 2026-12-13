@@ -1,8 +1,11 @@
 """Tests for blog build system core functionality."""
 
+import json
 import re
 from datetime import datetime
 from pathlib import Path
+
+import pytest
 
 import build
 
@@ -441,3 +444,65 @@ def test_bibtex_key_override_and_escaping():
     entry = build._bibtex_entry("Tips & Tricks: 50% Off", 2014, "https://x/", key="vieira2014gumbel")
     assert entry.startswith("@misc{vieira2014gumbel,")
     assert r"title  = {Tips \& Tricks: 50\% Off}" in entry
+
+
+# ── verified pills ──────────────────────────────────────────────────
+
+_TEST_FILE = '''"""Module docstring."""
+
+class MDP:
+    def v(self):
+        return 1
+
+
+@decorated
+def test_a():
+    "Checks a."
+    assert True
+
+
+def test_b():
+    pass
+'''
+
+
+def _pill_post(tmp_path, monkeypatch, pills):
+    monkeypatch.setattr(build, "CONTENT_DIR", tmp_path)
+    build._snippet_cache.clear()
+    (tmp_path / "downloads").mkdir()
+    (tmp_path / "downloads" / "test_x.py").write_text(_TEST_FILE)
+    p = tmp_path / "post.md"
+    p.write_text("title: T\ndate: 2025-01-01\n\nClaim." + pills + "\n")
+    return build.process_post(p)
+
+
+def test_verified_pill_embeds_named_test(tmp_path, monkeypatch):
+    post = _pill_post(tmp_path, monkeypatch,
+                      '<a href="downloads/test_x.py#test_a" title="test_a" class="verified">✓</a>')
+    assert 'data-snippets="downloads/test_x.py::test_a"' in post["content"]
+    s = json.loads(post["verified_snippets"])["downloads/test_x.py::test_a"]
+    assert (s["name"], s["start"], s["end"]) == ("test_a", 8, 11)       # includes the decorator
+    assert "Checks a." in s["html"] and "test_b" not in s["html"]
+
+
+def test_verified_pill_with_several_tests_methods_and_the_module(tmp_path, monkeypatch):
+    post = _pill_post(tmp_path, monkeypatch,
+                      '<a href="downloads/test_x.py#test_a" title="test_a, MDP.v" class="verified">✓</a>'
+                      '<a href="downloads/test_x.py" class="verified">✓</a>')
+    assert 'data-snippets="downloads/test_x.py::test_a downloads/test_x.py::MDP.v"' in post["content"]
+    snippets = json.loads(post["verified_snippets"])
+    assert snippets["downloads/test_x.py::MDP.v"]["html"].startswith('<span class="k">def</span>')
+    assert "Module docstring." in snippets["downloads/test_x.py::__file__"]["html"]
+
+
+def test_verified_pill_naming_a_missing_test_fails_the_build(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="test_missing"):
+        _pill_post(tmp_path, monkeypatch,
+                   '<a href="downloads/test_x.py#test_missing" title="test_missing" class="verified">✓</a>')
+
+
+def test_verified_pill_to_a_file_elsewhere_stays_a_plain_link(tmp_path, monkeypatch):
+    post = _pill_post(tmp_path, monkeypatch,
+                      '<a href="https://github.com/a/b/blob/main/t.py#test_a" title="test_a" class="verified">✓</a>')
+    assert "data-snippets" not in post["content"] and post["verified_snippets"] == ""
+

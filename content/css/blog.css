@@ -1564,6 +1564,69 @@ a.verified:hover {
     color: #2e7d32;
 }
 
+/* Popover with a verified pill's test source (js/verified.js) */
+.verified-popover {
+    position: absolute;
+    z-index: 1000;
+    max-width: min(720px, calc(100vw - 16px));
+    max-height: 60vh;
+    overflow: auto;
+    background: #fbf9f6;
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+.verified-popover-header {
+    position: sticky;
+    left: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 12px;
+    background: #efe9e0;
+    border-top: 1px solid #e4ddd2;
+    font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: #666;
+    cursor: grab;
+    user-select: none;
+}
+.verified-popover-header:first-child { border-top: none; }
+.verified-popover-header:active { cursor: grabbing; }
+.verified-popover-name {
+    font-family: Menlo, Monaco, "Andale Mono", "lucida console", "Courier New", monospace;
+    color: #333;
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.verified-popover-header a { color: #0366d6; text-decoration: none; white-space: nowrap; }
+.verified-popover-header a:hover { text-decoration: underline; }
+.verified-popover pre.verified-popover-body {
+    margin: 0;
+    padding: 8px 12px;
+    border: none;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #333;
+    overflow: visible;
+    white-space: pre;
+}
+@media (max-width: 600px) {
+    .verified-popover {
+        position: fixed;
+        left: 0 !important;
+        right: 0;
+        bottom: 0;
+        top: auto !important;
+        max-width: 100vw;
+        max-height: 50vh;
+        border-radius: 12px 12px 0 0;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+    }
+}
+
 html { overflow-y: scroll; }
 
 /* Tag filtering — fade then collapse */

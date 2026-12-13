@@ -8,6 +8,7 @@ handles Jupyter notebook embedding, and generates an archive index.
 Dependencies: markdown, jinja2, nbconvert, pygments
 """
 
+import json
 import os
 import re
 import shutil
@@ -25,7 +26,7 @@ CONTENT_DIR = Path("content")
 OUTPUT_DIR = Path("output/blog")
 TEMPLATE_DIR = Path(".")
 NB_TEMPLATE_DIR = Path(__file__).resolve().parent / "nbtemplates"  # next to build.py, so satellites find it too
-STATIC_DIRS = ["images", "figures", "downloads", "css"]
+STATIC_DIRS = ["images", "figures", "downloads", "css", "js"]
 SITE_NAME = "Graduate Descent"
 EXTRA_TEMPLATE_VARS = {}  # satellite posts can set e.g. {"css_url": "/blog/css/blog.css"}
 SATELLITE = False  # when True, single published post becomes root index (no archive page)
@@ -353,6 +354,99 @@ def _restore_theorem_blocks(html, blocks):
     return html
 
 
+# ── Verified pills ──────────────────────────────────────────────────
+# A pill is a check mark that links to the test of a claim:
+#     <a href="downloads/x/test_x.py#test_name" title="test_name, test_other" class="verified" ...>✓</a>
+# The build reads each named function (from `title`, else the #anchor; a link to the bare file
+# means its module docstring) out of the local file, and embeds its highlighted source in the
+# page.  js/verified.js shows it in a popover on click.  Without JavaScript, the pill is a link.
+
+BLOG_CONTENT_DIR = Path(__file__).resolve().parent / "content"
+BLOG_URLS = ["https://timvieira.github.io/blog/", "http://timvieira.github.io/blog/", "/blog/"]
+_VERIFIED_RE = re.compile(r'<a\b[^>]*\bclass="verified"[^>]*>')
+_snippet_cache = {}
+
+
+def _verified_file(path):
+    """The local file that a pill's href (without its #anchor) points to, or None."""
+    if not path.endswith(".py"):
+        return None
+    for prefix in BLOG_URLS:
+        if path.startswith(prefix):
+            f = BLOG_CONTENT_DIR / path[len(prefix):]
+            return f if f.exists() else None
+    if re.match(r"[a-z]+:|/", path):
+        return None
+    for f in (CONTENT_DIR / path, Path(path)):    # satellites: relative to content/ or the repo
+        if f.exists():
+            return f
+    return None
+
+
+def _python_snippets(path):
+    """{name: snippet} for the module docstring ("__file__"), functions, classes and methods
+    ("Class.method") of a Python file, each with its highlighted source and line range."""
+    import ast
+    from pygments import highlight
+    from pygments.lexers import PythonLexer
+    from textwrap import dedent
+
+    key = path.resolve()
+    if key not in _snippet_cache:
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        tree = ast.parse(source)
+
+        def snippet(name, node):
+            start = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+            code = dedent("\n".join(lines[start - 1:node.end_lineno]))
+            html = highlight(code, PythonLexer(), HtmlFormatter(nowrap=True))
+            return {"name": name, "start": start, "end": node.end_lineno, "html": html}
+
+        found = {}
+        if ast.get_docstring(tree) is not None:
+            found["__file__"] = snippet(path.name, tree.body[0])
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                found[node.name] = snippet(node.name, node)
+            if isinstance(node, ast.ClassDef):
+                for sub in node.body:
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        found[f"{node.name}.{sub.name}"] = snippet(f"{node.name}.{sub.name}", sub)
+        _snippet_cache[key] = found
+    return _snippet_cache[key]
+
+
+def _attach_verified_snippets(html):
+    """Give each verified pill a data-snippets attribute naming its snippets, and return
+    (html, snippets) where snippets maps those keys to highlighted source."""
+    import html as htmllib
+    snippets = {}
+
+    def attach(m):
+        tag = m.group(0)
+        href = re.search(r'\bhref="([^"]*)"', tag)
+        if not href:
+            return tag
+        path, _, anchor = htmllib.unescape(href.group(1)).partition("#")
+        f = _verified_file(path)
+        if f is None:
+            return tag
+        title = re.search(r'\btitle="([^"]*)"', tag)
+        names = [n.strip() for n in htmllib.unescape(title.group(1)).split(",")] if title else []
+        names = [n for n in names if n] or ([anchor] if anchor else ["__file__"])
+        available = _python_snippets(f)
+        keys = []
+        for name in names:
+            if name not in available:
+                sys.exit(f"ERROR: verified pill names {name!r}, which is not in {f}")
+            keys.append(f"{path}::{name}")
+            snippets[keys[-1]] = available[name]
+        return tag[:-1] + f' data-snippets="{htmllib.escape(" ".join(keys))}">'
+
+    return _VERIFIED_RE.sub(attach, html), snippets
+
+
 def render_markdown(body):
     """Render markdown string to HTML with math-friendly settings."""
     body = _convert_sidenotes(body)
@@ -444,6 +538,9 @@ def process_post(filepath):
     depth = len(Path(url).parts)
     root = "/".join([".."] * depth)
 
+    # Embed the source of the tests that verified pills link to
+    content, snippets = _attach_verified_snippets(content)
+
     # Rewrite absolute self-links to relative (only in href/src attributes,
     # not in plain text like bibtex entries where URLs should stay absolute)
     for prefix in SELF_URLS:
@@ -464,6 +561,7 @@ def process_post(filepath):
         "old_url": old_url,
         "draft": is_draft,
         "tex_macros": tex_macros,
+        "verified_snippets": json.dumps(snippets, ensure_ascii=False).replace("</", "<\\/") if snippets else "",
         "external_url": meta.get("external_url", ""),
         # Closing "cite this post" block; off for satellites and with `cite: false`
         "bibtex": (

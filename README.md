@@ -67,6 +67,19 @@ These are passed to MathJax's `tex.macros` config.
 **Legacy footnotes** — `[ref]text[/ref]` is converted to standard markdown
 footnotes (`[^N]`).
 
+**Verified pills** — a ✓ after a claim links to the test that checks it:
+
+```html
+<a href="/blog/downloads/x/test_x.py#test_claim" title="test_claim" class="verified" target="_blank">✓</a>
+```
+
+Clicking it shows the test's source in a popover (`content/js/verified.js`, styles in
+`blog.css`), without leaving the page. The build reads the functions named in `title`
+(comma-separated; `Class.method` works too), or else the `#anchor`, from the local file; a
+link to the bare file shows its module docstring. A name that isn't in the file fails the
+build. Links to files the build can't read (e.g. on GitHub) stay plain links. Satellites get
+this too: their pages load the script from `/blog/js/verified.js`.
+
 **Mermaid diagrams** — fenced code blocks with `mermaid` language are rendered
 as diagrams.
 

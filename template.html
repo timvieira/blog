@@ -357,6 +357,10 @@
     })();
   </script>
   {% endif %}
+{% if post and post.verified_snippets %}
+<script type="application/json" id="verified-snippets">{{ post.verified_snippets }}</script>
+<script defer src="{{ verified_js_url | default(root ~ '/js/verified.js') }}"></script>
+{% endif %}
 <script>
 // Toggle sidenotes on narrow screens
 document.querySelectorAll('.sidenote-number').forEach(function(el) {
