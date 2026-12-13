@@ -830,9 +830,23 @@ family of duality-based methods for RL.
 
 A word of caution: the naive versions of these saddle-point methods that I
 tried converged far more slowly than policy iteration on small tabular
-problems. Saddle-point problems are less forgiving than minimization, and
-exact policy evaluation is a really good block-coordinate step when you can
-afford it. The interesting cases are the ones where you can't.
+problems. The fix comes from the linear programming literature, which is the
+point of this whole post: once a problem has an optimization form, its toolbox
+comes for free. Use PDHG
+([Chambolle and Pock, 2011](https://doi.org/10.1007/s10851-010-0251-1)) with
+a step size tied to the norm of the constraint matrix. Restart it from its
+running average, which gives linear convergence on linear programs
+([Applegate et al., 2023](https://doi.org/10.1007/s10107-022-01901-9)). Add a
+*primal weight* that balances the primal and dual step sizes
+([Applegate et al., 2021](https://arxiv.org/abs/2106.04756)), here
+$1/(1-\gamma)$. That choice makes sense: $\mathbf{v}^*$ has entries of size
+$\lVert r \rVert/(1-\gamma)$, while the primal variables carry total mass only
+$1-\gamma$. On a random 50-state MDP, these changes take the method from no
+progress in 40,000 matrix–vector products to $\lVert \mathbf{v} - \mathbf{v}^*
+\rVert_\infty < 10^{-8}$ in about 5,000.<a href="/blog/downloads/value-functions/test_value_functions.py#test_restarted_pdhg" title="test_restarted_pdhg" class="verified" target="_blank">✓</a> Value iteration needs
+about 200. It exploits a contraction that a generic LP method knows nothing
+about, and exact policy evaluation is a really good block-coordinate step when
+you can afford it. The interesting cases are the ones where you can't.
 
 
 ## Summary

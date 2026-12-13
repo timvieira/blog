@@ -19,6 +19,7 @@ Contents:
                   Value Functions by the Method of Lagrange Multipliers
                   The Optimal Value Function Is the Optimal Multiplier
                   Generalizations
+                  Other Methods for Optimization?
 
 The class MDP follows the post's notation:
   bare symbols are free variables:   π[s,a] = π(a|s),  δ[s],  λ[s],  J(π, δ) = δᵀ r_π
@@ -653,6 +654,47 @@ def test_entropy_regularized():
     assert np.isclose(J_τ(π), M.b @ λ)
     for _ in range(20):
         assert J_τ(M.policy()) <= J_τ(π) + 1e-12
+
+
+# ----------------------------------------------------------------------------
+# Other Methods for Optimization?
+
+def test_restarted_pdhg():
+    """Saddle-point methods on the LP.  On a 50-state MDP, extragradient with a guessed step
+    makes no progress in 40,000 matrix-vector products; PDHG with a step tied to ‖K‖, restarts to
+    the running average, and primal weight ω = 1/(1-γ) reaches ‖v - v*‖∞ < 1e-8 in about 5,000.
+    Value iteration needs about 200."""
+    M = MDP(S=50, A=5)
+    S, A, γ, r, b = M.S, M.A, M.γ, M.r.ravel(), M.b
+    K = np.repeat(M.I, A, axis=1) - γ * M.p.reshape(S * A, S).T      # Σ_a μ(s',a) - γ Σ μ p
+    v_star = M.v_star()
+    kkt = lambda u, v: np.sqrt(np.sum((K @ u - b)**2) + np.sum(np.maximum(0, r - K.T @ v)**2)
+                               + (r @ u - b @ v)**2)
+    def products(step, cost, budget):
+        u, v = np.zeros(S * A), np.zeros(S)
+        for t in range(1, budget // cost + 1):
+            u, v = step(u, v)
+            if np.abs(v - v_star).max() < 1e-8: return t * cost
+    def extragradient(u, v, η=0.1):
+        uh, vh = np.maximum(u + η * (r - K.T @ v), 0), v - η * (b - K @ u)
+        return np.maximum(u + η * (r - K.T @ vh), 0), v - η * (b - K @ uh)
+    assert products(extragradient, 4, 40000) is None
+    η, ω = 0.9 / np.linalg.norm(K, 2), 1 / (1 - γ)
+    st = dict(n=0, su=0, sv=0, e0=kkt(np.zeros(S * A), np.zeros(S)))
+    def restarted_pdhg(u, v):
+        u1 = np.maximum(u + η / ω * (r - K.T @ v), 0)
+        v = v - η * ω * (b - K @ (2 * u1 - u)); u = u1
+        st['n'] += 1; st['su'] = st['su'] + u; st['sv'] = st['sv'] + v
+        if st['n'] % 64 == 0:
+            e, u2, v2 = min([(kkt(st['su'] / st['n'], st['sv'] / st['n']), st['su'] / st['n'], st['sv'] / st['n']),
+                             (kkt(u, v), u, v)], key=lambda c: c[0])
+            if e <= 0.2 * st['e0']: u, v = u2, v2; st.update(n=0, su=0, sv=0, e0=e)
+        return u, v
+    n = products(restarted_pdhg, 2, 40000)
+    assert n is not None and n < 6000
+    v, t = np.zeros(S), 0
+    while np.abs(v - v_star).max() >= 1e-8: v, t = M.q(v).max(axis=1), t + 1
+    assert t < 250
 
 
 if __name__ == '__main__':
