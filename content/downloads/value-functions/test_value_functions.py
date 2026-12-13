@@ -421,16 +421,77 @@ def test_lp_multipliers_are_optimal_values():
 
 
 def test_dual_lp_without_full_support():
-    """If p0(s) = 0 for some s, the dual LP can have other solutions, but v* is one of them.
-    Here state 0 is never reached, so raising λ(0) changes neither feasibility nor the objective."""
+    """If p0(s) = 0 for some s, v* still solves the dual LP, but other solutions can differ from
+    v* off the states that p0 reaches by optimal actions.  On those states every dual optimum
+    equals v*.  Here state 0 is never reached, so raising λ(0) changes neither feasibility nor
+    the objective."""
     M = MDP()
     M.p[:, :, 0] = 0; M.p /= M.p.sum(axis=2, keepdims=True)
     M.p0[0] = 0; M.p0 /= M.p0.sum()
-    v = M.v_star()
+    v, q = M.v_star(), M.q_star()
     assert np.isclose(M.b @ M.dual_lp(), M.b @ v)          # v* attains the optimum
     assert np.all(M.slack(v) >= -1e-12)
     other = v + np.eye(M.S)[0]
     assert np.all(M.slack(other) >= -1e-12) and np.isclose(M.b @ other, M.b @ v)
+    # States reached from p0's support by optimal actions; maximize λ(s) over the dual optima.
+    opt = q >= v[:, None] - 1e-9
+    R = M.p0 > 0
+    while True:
+        R2 = R | np.einsum('sa,sat->t', R[:, None] & opt, M.p > 0).astype(bool)
+        if (R2 == R).all(): break
+        R = R2
+    S, A = M.S, M.A
+    A_ub = (M.γ * M.p - M.I[:, None, :]).reshape(S * A, S)
+    for s in np.flatnonzero(R):
+        res = linprog(-M.I[s], A_ub=A_ub, b_ub=-M.r.ravel(), A_eq=M.b[None], b_eq=[M.b @ v],
+                      bounds=(None, None), method='highs')
+        assert res.status == 0 and np.isclose(res.x[s], v[s], atol=1e-6)
+
+
+def test_lp_duality_proof():
+    """The proof's steps.  v* is dual feasible; μ* = δ_π* π* is primal feasible with the same
+    objective, so both are optimal (weak duality); and since δ_π* >= b > 0, complementary
+    slackness makes any dual optimum solve the backward pass for π*, so it equals v*."""
+    M = MDP()
+    v, q = M.v_star(), M.q_star()
+    π = greedy(q)
+    assert np.allclose(M.v_π(π), v)                       # a greedy policy attains v*
+    assert np.all(M.slack(v) >= -1e-12)                   # dual feasible
+    δ = M.δ_π(π)
+    μ = δ[:, None] * π
+    assert np.all(μ >= 0)                                 # primal feasible:
+    assert np.allclose(μ.sum(1), M.b + M.γ * np.einsum('sa,sat->t', μ, M.p))
+    assert np.isclose((μ * M.r).sum(), M.b @ v)           # equal objectives
+    assert np.all(δ >= M.b - 1e-15) and np.all(M.b > 0)   # δ_π* >= b > 0
+    # Weak duality: every primal-feasible value is below every dual-feasible value.
+    for _ in range(20):
+        π_ = M.policy()
+        λ = v + M.rng.uniform(0, 1) * np.ones(M.S)        # feasible: slack grows by (1-γ)c
+        assert M.J(π_) <= M.b @ λ + 1e-12
+    # Tight wherever μ* > 0: any such λ solves λ = r_π* + γ P_π* λ, whose only solution is v*.
+    assert np.allclose(np.linalg.solve(M.I - M.γ * M.P_π(π), M.r_π(π)), v)
+
+
+def test_least_element():
+    """The dual feasible set is closed under elementwise min and has least element v*:
+    every feasible λ satisfies λ >= v*, so every b > 0 picks out the same minimizer and the same
+    optimal policy is optimal from every start distribution."""
+    M = MDP()
+    v = M.v_star()
+    def feasible_above():                                 # v* + u with u >= γ p u for every a
+        u = M.rng.uniform(0, 2, M.S)
+        for _ in range(2000): u = np.maximum(u, M.γ * (M.p @ u).max(axis=1))
+        return v + u
+    for _ in range(50):
+        λ1, λ2 = feasible_above(), feasible_above()
+        assert np.all(M.slack(np.minimum(λ1, λ2)) >= -1e-10)
+    policies = set()
+    for _ in range(10):
+        M.p0 = M.rng.dirichlet(np.full(M.S, 0.3)) + 1e-6; M.p0 /= M.p0.sum()
+        μ, λ, _ = M.lp()
+        assert np.allclose(λ, v, atol=1e-7)
+        policies.add(tuple(μ.argmax(axis=1)))
+    assert len(policies) == 1
 
 
 def test_value_polytope_and_dual_region():

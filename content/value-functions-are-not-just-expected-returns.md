@@ -556,23 +556,32 @@ function.<a href="/blog/downloads/value-functions/test_value_functions.py#test_l
 <details class="derivation" markdown="1">
 <summary>Proof</summary>
 
-Write $T$ for the Bellman optimality operator,
+The proof needs one fact from dynamic programming: the Bellman optimality
+equation, $v^*(s) = \max_a q^*(s,a)$, has a unique solution $\mathbf{v}^*$, and a
+policy $\pi^*$ that is greedy with respect to $q^*$ has $\mathbf{v}_{\pi^*} =
+\mathbf{v}^*$ ([Puterman, 1994](https://doi.org/10.1002/9780470316887), Chapter 6). The rest is linear
+programming duality.<a href="/blog/downloads/value-functions/test_value_functions.py#test_lp_duality_proof" title="test_lp_duality_proof" class="verified" target="_blank">✓</a>
 
-$$
-(T\boldsymbol{\lambda})(s) = \max_a \left( r(s,a) + \gamma \sum_{s'} p(s' \mid s,a)\, \lambda(s') \right)
-$$
+*Dual feasibility.* $v^*(s) = \max_a q^*(s,a) \ge q^*(s,a)$ for every $s$ and
+$a$, so $\boldsymbol{\lambda} = \mathbf{v}^*$ satisfies every dual constraint, with
+slack $\eta^*(s,a) = v^*(s) - q^*(s,a) \ge 0$.
 
- The dual constraints
-say $\boldsymbol{\lambda} \ge T\boldsymbol{\lambda}$. The operator $T$ is monotone ($\boldsymbol{\lambda} \ge \boldsymbol{\lambda}'$
-implies $T\boldsymbol{\lambda} \ge T\boldsymbol{\lambda}'$) and a $\gamma$-contraction whose fixed point
-is $\mathbf{v}^*$. So any feasible $\boldsymbol{\lambda}$ satisfies $\boldsymbol{\lambda} \ge T\boldsymbol{\lambda} \ge
-T^2\boldsymbol{\lambda} \ge \cdots \to \mathbf{v}^*$, i.e., $\boldsymbol{\lambda} \ge \mathbf{v}^*$. Since $\mathbf{b} > 0$, the
-objective $\mathbf{b}^\top \boldsymbol{\lambda} \ge \mathbf{b}^\top \mathbf{v}^*$, with equality only if $\boldsymbol{\lambda} =
-\mathbf{v}^*$. And $\mathbf{v}^*$ is feasible, since $\mathbf{v}^* = T\mathbf{v}^*$. So $\mathbf{v}^*$ is the unique
-solution.
+*No duality gap.* $\mu^*(s,a) = \delta_{\pi^*}(s)\, \pi^*(a \mid s)$ is primal
+feasible, because $\boldsymbol{\delta}_{\pi^*}$ satisfies the balance equations (the
+forward pass). Its objective is $J_{\pi^*} = \mathbf{b}^\top \mathbf{v}_{\pi^*} =
+\mathbf{b}^\top \mathbf{v}^*$, which is the dual objective at $\mathbf{v}^*$. By weak
+duality, every primal objective is at most every dual objective, so both are
+optimal and there is no gap.
 
-The rest is standard linear programming duality. Both programs are feasible and
-bounded, so there is no gap, and the KKT conditions hold:<a href="/blog/downloads/value-functions/test_value_functions.py#test_kkt_at_optimum" title="test_kkt_at_optimum" class="verified" target="_blank">✓</a>
+*Uniqueness.* Complementary slackness holds between any primal optimum and any
+dual optimum. Since $\boldsymbol{\delta}_{\pi^*} \ge \mathbf{b} > 0$, $\mu^*$ is positive
+on the action that $\pi^*$ takes in every state, so any dual optimum
+$\boldsymbol{\lambda}$ satisfies that action's constraint with equality:
+$\boldsymbol{\lambda} = \mathbf{r}_{\pi^*} + \gamma \mathbf{P}_{\pi^*} \boldsymbol{\lambda}$. That's the
+backward pass for $\pi^*$, and its unique solution is $\mathbf{v}_{\pi^*} =
+\mathbf{v}^*$.
+
+The remaining claims are the KKT conditions:<a href="/blog/downloads/value-functions/test_value_functions.py#test_kkt_at_optimum" title="test_kkt_at_optimum" class="verified" target="_blank">✓</a>
 stationarity gave us $\eta^*(s,a) = v^*(s) - q^*(s,a)$, and complementary slackness says that
 $\mu^*(s,a) > 0$ only where $q^*(s,a) = v^*(s)$.
 <span class="qed">$\blacksquare$</span>
@@ -581,8 +590,21 @@ $\mu^*(s,a) > 0$ only where $q^*(s,a) = v^*(s)$.
 
 </div>
 
-If some states have $p_0(s) = 0$, the dual solution need not be unique, but
-$\mathbf{v}^*$ is still one of its solutions.<a href="/blog/downloads/value-functions/test_value_functions.py#test_dual_lp_without_full_support" title="test_dual_lp_without_full_support" class="verified" target="_blank">✓</a>
+If some states have $p_0(s) = 0$, the optimal value function is still unique,
+and it still solves the dual program, but the dual program can have other
+solutions. The uniqueness step pins $\boldsymbol{\lambda}$ down only where
+$\delta_{\pi^*}(s) > 0$: every dual optimum equals $\mathbf{v}^*$ on the states that
+$p_0$ reaches by taking optimal actions, and elsewhere it can be anything
+feasible.<a href="/blog/downloads/value-functions/test_value_functions.py#test_dual_lp_without_full_support" title="test_dual_lp_without_full_support" class="verified" target="_blank">✓</a><footnote>Why doesn't the
+dual's solution depend on $\mathbf{b}$? The dual constraints say $\boldsymbol{\lambda} \ge
+T\boldsymbol{\lambda}$, where $T$ is the Bellman optimality operator: the right
+side of the Bellman optimality equation, with $\boldsymbol{\lambda}$ in place of
+$\mathbf{v}^*$. $T$ is monotone and a $\gamma$-contraction with fixed point
+$\mathbf{v}^*$, so every feasible $\boldsymbol{\lambda}$ satisfies $\boldsymbol{\lambda} \ge
+T\boldsymbol{\lambda} \ge T^2\boldsymbol{\lambda} \ge \cdots \to \mathbf{v}^*$. So $\mathbf{v}^*$ is
+the least element of the dual feasible set, every $\mathbf{b} > 0$ picks it out,
+and the same policy is optimal from every start
+distribution.<a href="/blog/downloads/value-functions/test_value_functions.py#test_least_element" title="test_least_element" class="verified" target="_blank">✓</a></footnote>
 
 **A picture.** With two states, every candidate value function is a point in
 the plane, so we can see both programs at once. The figure below uses a
@@ -759,7 +781,7 @@ everything else.
 > [Linear Programming and Sequential Decisions](https://doi.org/10.1287/mnsc.6.3.259). *Management Science*, 6(3), 259–267.
 
 > Martin L. Puterman. (1994)
-> *Markov Decision Processes: Discrete Stochastic Dynamic Programming.* Chapter 6.
+> [*Markov Decision Processes: Discrete Stochastic Dynamic Programming*](https://doi.org/10.1002/9780470316887). Chapter 6.
 
 Wang et al. study the primal side of this story in depth, developing dynamic
 programming algorithms that work with occupancy measures instead of value
