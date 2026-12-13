@@ -28,7 +28,7 @@ standard results then come out of the same calculation:
 * Policy iteration is block-coordinate ascent on the Lagrangian.
 
 None of these facts is new on its own (the linear programming view goes back
-to Manne, 1960), but I don't often see them presented together, as
+to [Manne, 1960](https://doi.org/10.1287/mnsc.6.3.259)), but I don't often see them presented together, as
 consequences of one idea.
 
 <a href="/blog/downloads/value-functions/test_value_functions.py" class="verified" target="_blank">✓</a> = numerically verified. Each check mark links to the test file,
@@ -269,7 +269,7 @@ Grouping the left pair first gives $\boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$
 
 The shared matrix has a name of its own. $\mathbf{M}_\pi = (\mathbf{I} -
 \gamma \mathbf{P}_\pi)^{-1} = \sum_{t=0}^\infty \gamma^t \mathbf{P}_\pi^t$ is
-the *successor representation* (Dayan, 1993): $M_\pi(s, s')$ is the expected
+the *successor representation* ([Dayan, 1993](https://doi.org/10.1162/neco.1993.5.4.613)): $M_\pi(s, s')$ is the expected
 discounted number of visits to $s'$ starting from $s$. Each row of
 $\mathbf{M}_\pi$, times $1-\gamma$, is the occupancy measure of a run that
 starts in that row's state, and $\boldsymbol{\delta}_\pi^\top = \mathbf{b}^\top
@@ -285,7 +285,7 @@ so the forward and backward passes are two readings of one table. If the
 rewards are linear in features, $\mathbf{r}_\pi = \boldsymbol{\Phi}
 \mathbf{w}$, then $\mathbf{v}_\pi = \boldsymbol{\Psi}_\pi \mathbf{w}$, where
 $\boldsymbol{\Psi}_\pi = \mathbf{M}_\pi \boldsymbol{\Phi}$ are the *successor
-features* of Barreto et al. (2017), who put the features on transitions
+features* of [Barreto et al. (2017)](https://arxiv.org/abs/1606.05312), who put the features on transitions
 $(s, a, s')$ rather than states.<a href="/blog/downloads/value-functions/test_value_functions.py#test_successor_representation" title="test_successor_representation" class="verified" target="_blank">✓</a>
 
 Also notice what's missing: $\boldsymbol{\delta}$ dropped out. The Lagrangian is linear in
@@ -492,8 +492,8 @@ $\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J_\pi = \mathbf{b}^\top
 So far, the policy has been fixed. What about optimizing it? Let's put $\pi$
 back in as a decision variable, along with its constraints, $\pi(a \mid s) \ge
 0$ and $\sum_a \pi(a \mid s) = 1$. As written, the problem is not convex: the
-constraints multiply $\boldsymbol{\delta}$ by $\pi$. But there's a classic trick (Manne,
-1960). Change variables to the joint state–action frequencies,
+constraints multiply $\boldsymbol{\delta}$ by $\pi$. But there's a classic trick ([Manne,
+1960](https://doi.org/10.1287/mnsc.6.3.259)). Change variables to the joint state–action frequencies,
 $\mu(s,a) = \delta(s)\, \pi(a \mid s)$. Everything becomes linear:
 
 $$
@@ -586,7 +586,7 @@ $\mathbf{v}^*$ is still one of its solutions.<a href="/blog/downloads/value-func
 
 **A picture.** With two states, every candidate value function is a point in
 the plane, so we can see both programs at once. The figure below uses a
-two-state, two-action MDP from Dadashi et al. (2019). The gray region is the
+two-state, two-action MDP from [Dadashi et al. (2019)](https://arxiv.org/abs/1901.11524). The gray region is the
 *value polytope*: the set of $\mathbf{v}_\pi$ over all stochastic policies $\pi$.
 The blue region is the dual feasible set: the multipliers $\boldsymbol{\lambda}$ that satisfy every dual constraint.
 Each of the four lines is one dual constraint, labeled by its state-action
@@ -756,7 +756,7 @@ variables are the *same* value functions that the rest of RL uses for
 everything else.
 
 > Alan S. Manne. (1960)
-> Linear Programming and Sequential Decisions. *Management Science*, 6(3), 259–267.
+> [Linear Programming and Sequential Decisions](https://doi.org/10.1287/mnsc.6.3.259). *Management Science*, 6(3), 259–267.
 
 > Martin L. Puterman. (1994)
 > *Markov Decision Processes: Discrete Stochastic Dynamic Programming.* Chapter 6.
@@ -772,7 +772,7 @@ The successor representation is from Dayan, and successor features, which
 use it to transfer a policy's values to new reward weights, are from Barreto et al.
 
 > Peter Dayan. (1993)
-> Improving Generalization for Temporal Difference Learning: The Successor Representation. *Neural Computation*, 5(4), 613–624.
+> [Improving Generalization for Temporal Difference Learning: The Successor Representation](https://doi.org/10.1162/neco.1993.5.4.613). *Neural Computation*, 5(4), 613–624.
 
 > André Barreto, Will Dabney, Rémi Munos, Jonathan J. Hunt, Tom Schaul, Hado van Hasselt, and David Silver. (2017)
 > [Successor Features for Transfer in Reinforcement Learning](https://arxiv.org/abs/1606.05312). *NeurIPS*.
