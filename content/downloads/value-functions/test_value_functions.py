@@ -5,7 +5,8 @@ Each test checks one claim in the post, and the check marks in the post link her
 
     python test_value_functions.py        # or: pytest test_value_functions.py
 
-Requires numpy and scipy (scipy >= 1.7 for the LP duals from HiGHS).
+Requires numpy and scipy (scipy >= 1.7 for the LP duals from HiGHS); the backprop check also
+needs PyTorch, and is skipped without it.
 
 The class MDP follows the post's notation:
   bare symbols are free variables:   π[s,a] = π(a|s),  δ[s],  λ[s],  J(π, δ) = δᵀ r_π
@@ -13,6 +14,7 @@ The class MDP follows the post's notation:
   a star marks the optimum:  v_star, q_star
 """
 import numpy as np
+import pytest
 from scipy.optimize import linprog
 from scipy.special import logsumexp, softmax
 
@@ -339,6 +341,28 @@ def test_value_is_shadow_price():
     assert np.allclose(fd_grad(lambda b: M.J(π, M.δ_π(π, b)), M.b), M.v_π(π), atol=1e-8)
 
 
+def test_backprop_computes_value_function():
+    """Backprop (PyTorch) through the post's program for J_π returns dJ_π/db = v_π and
+    dJ_π/dπ(a|s) = δ_π(s) q_π(s,a)."""
+    torch = pytest.importorskip("torch")
+    M = MDP()
+    t = lambda x: torch.tensor(x, dtype=torch.float64)
+    r, p, γ, I = t(M.r), t(M.p), M.γ, t(M.I)
+    π, b = t(M.policy()).requires_grad_(), t(M.b).requires_grad_()
+    π_ = π.detach().numpy()
+    v_π, δ_π, q_π = M.v_π(π_), M.δ_π(π_), M.q_π(π_)
+
+    def J(π, b):                                   # the program for J, in torch
+        r_π = torch.einsum('sa,sa->s', π, r)
+        P_π = torch.einsum('sa,sat->st', π, p)
+        δ = torch.linalg.solve(I - γ * P_π.T, b)
+        return δ @ r_π
+
+    J(π, b).backward()                             # backprop
+    assert np.allclose(b.grad, v_π)                # the value function
+    assert np.allclose(π.grad, δ_π[:, None] * q_π) # the policy gradient
+
+
 # ----------------------------------------------------------------------------
 # The Optimal Value Function Is the Optimal Multiplier
 
@@ -481,6 +505,9 @@ if __name__ == '__main__':
                                   if inspect.isfunction(kv[1]) else 0)
              if inspect.isfunction(f) and f.__name__.startswith('test_')]
     for f in tests:
-        f()
-        print(f'✓ {f.__name__}')
-    print(f'{len(tests)} checks passed')
+        try:
+            f()
+            print(f'✓ {f.__name__}')
+        except pytest.skip.Exception as e:
+            print(f'- {f.__name__} (skipped: {e})')
+    print(f'{len(tests)} checks run')

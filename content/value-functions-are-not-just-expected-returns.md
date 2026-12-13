@@ -398,6 +398,68 @@ total derivative, because the extra mass flows on through
 $\boldsymbol{\delta}_\pi$ to every state that $s$ can reach: in automatic
 differentiation terms, $\mathbf{v}_\pi$ is the adjoint of $\mathbf{b}$.
 
+That suggests a way to compute the value function without ever writing down a
+Bellman equation: differentiate the program for $J_\pi$.
+
+<div class="theorem" markdown="1">
+
+**Proposition (backprop computes the value function):** Run reverse-mode
+automatic differentiation (backprop) on the program for $J_\pi$, with the
+restart mass $\mathbf{b}$ and the policy $\pi$ as its inputs. The gradient
+that it returns for $\mathbf{b}$ is the value function, and the gradient for
+$\pi$ is the policy gradient,<a href="/blog/downloads/value-functions/test_value_functions.py#test_backprop_computes_value_function" title="test_backprop_computes_value_function" class="verified" target="_blank">✓</a>
+
+$$
+\frac{\mathrm{d} J_\pi}{\mathrm{d} \mathbf{b}} = \mathbf{v}_\pi
+\qquad
+\frac{\mathrm{d} J_\pi}{\mathrm{d} \pi(a \mid s)} = \delta_\pi(s)\, q_\pi(s,a)
+$$
+
+<details class="derivation" markdown="1">
+<summary>Proof</summary>
+
+The program solves the balance equations,
+$\boldsymbol{\delta}_\pi = \mathbf{A}^{-1} \mathbf{b}$ with
+$\mathbf{A} = \mathbf{I} - \gamma \mathbf{P}_\pi^\top$, and returns
+$J_\pi = \boldsymbol{\delta}_\pi^\top \mathbf{r}_\pi$. Backprop starts at the
+output, where the adjoint of $\boldsymbol{\delta}_\pi$ is
+$\partial J / \partial \boldsymbol{\delta} = \mathbf{r}_\pi$. The backward rule
+for a linear solve $\mathbf{y} = \mathbf{A}^{-1} \mathbf{x}$ turns the adjoint
+$\bar{\mathbf{y}}$ into $\bar{\mathbf{x}} = \mathbf{A}^{-\top} \bar{\mathbf{y}}$, so
+the adjoint of $\mathbf{b}$ is
+$(\mathbf{I} - \gamma \mathbf{P}_\pi)^{-1} \mathbf{r}_\pi = \mathbf{v}_\pi$.
+Backprop returns total derivatives, so the gradient for $\pi$ is
+$\mathrm{d} J_\pi / \mathrm{d} \pi(a \mid s)$, which the policy gradient theorem
+evaluates. <span class="qed">$\blacksquare$</span>
+
+</details>
+
+</div>
+
+<details class="derivation" markdown="1">
+<summary>In code</summary>
+
+The same program as before, in PyTorch, with `r`, `p`, `γ` and `I` as tensors:
+
+```python
+def J(π, b):                                   # the program for J, in torch
+    r_π = torch.einsum('sa,sa->s', π, r)
+    P_π = torch.einsum('sa,sat->st', π, p)
+    δ = torch.linalg.solve(I - γ * P_π.T, b)
+    return δ @ r_π
+
+J(π, b).backward()                             # backprop
+assert np.allclose(b.grad, v_π)                # the value function
+assert np.allclose(π.grad, δ_π[:, None] * q_π) # the policy gradient
+```
+
+</details>
+
+The backward pass through the linear solve *is* policy evaluation: it solves
+the same system as the forward pass, with the transposed matrix. That's the
+backward pass from the Lagrangian, now carried out by an autodiff library that
+knows nothing about MDPs.
+
 This is also where the $(1-\gamma)$ in $J_\pi$ went. The value function keeps its
 usual, unnormalized definition, and the factor lives in the restart mass
 $\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J_\pi = \mathbf{b}^\top
@@ -708,7 +770,7 @@ wrote about in an earlier post.
 ## Code
 
 I have coded up and tested every claim in this post. The code only needs numpy
-and scipy:
+and scipy, plus PyTorch for the backprop check:
 [test_value_functions.py](/blog/downloads/value-functions/test_value_functions.py).
 Its `MDP` class uses the post's notation, with methods such as `δ_π`, `v_π`,
 `q_π` and `J`. Here's the heart of it: the Lagrangian's partial derivatives,
