@@ -6,7 +6,7 @@
 // its satellite sites, which load it from /blog/js/verified.js.
 (function () {
   var data = document.getElementById('verified-snippets');
-  if (!data) return;
+  if (!data || window.SNIPPET_DATA) return;   // none, or the page has its own popovers (older satellites)
   var SNIPPETS = JSON.parse(data.textContent);
   var active = null;
 

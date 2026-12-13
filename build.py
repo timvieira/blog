@@ -367,20 +367,54 @@ _VERIFIED_RE = re.compile(r'<a\b[^>]*\bclass="verified"[^>]*>')
 _snippet_cache = {}
 
 
+def _repo_blob_url():
+    """https://github.com/<owner>/<repo>/blob/<default branch> for the repo being built, or None."""
+    import subprocess
+    if "url" not in _repo_blob_url.__dict__:
+        def git(*args):
+            r = subprocess.run(["git", *args], capture_output=True, text=True)
+            return r.stdout.strip() if r.returncode == 0 else ""
+        m = re.search(r"(?:github\.com[:/]|/git/)([^/]+/[^/]+?)(?:\.git)?/?$", git("remote", "get-url", "origin"))
+        branch = git("rev-parse", "--abbrev-ref", "origin/HEAD").removeprefix("origin/") or \
+                 git("rev-parse", "--abbrev-ref", "HEAD")
+        _repo_blob_url.url = f"https://github.com/{m.group(1)}/blob/{branch}" if m and branch not in ("", "HEAD") else None
+    return _repo_blob_url.url
+
+
 def _verified_file(path):
-    """The local file that a pill's href (without its #anchor) points to, or None."""
+    """For a pill's href (without its #anchor): the local file it names and the href to publish,
+    or None if the file is not one the build can read (another repo, not Python).
+
+    - /blog/... and https://timvieira.github.io/blog/... name a file in the blog's content/.
+    - A GitHub link into the repo being built names the file at that path in the checkout.
+    - A relative path names a file in content/ or, for a satellite, in the repo; a file outside
+      content/ isn't published, so its link becomes a GitHub link.
+    A path that should be local but isn't there fails the build.
+    """
     if not path.endswith(".py"):
         return None
     for prefix in BLOG_URLS:
         if path.startswith(prefix):
             f = BLOG_CONTENT_DIR / path[len(prefix):]
-            return f if f.exists() else None
-    if re.match(r"[a-z]+:|/", path):
-        return None
-    for f in (CONTENT_DIR / path, Path(path)):    # satellites: relative to content/ or the repo
-        if f.exists():
-            return f
-    return None
+            break
+    else:
+        blob = _repo_blob_url()
+        m = re.match(r"https://github\.com/([^/]+/[^/]+)/blob/[^/]+/(.+)", path)
+        if m:
+            if not (blob and blob.startswith(f"https://github.com/{m.group(1)}/blob/")):
+                return None
+            f = Path(m.group(2))
+        elif re.match(r"[a-z]+:|/", path):
+            return None
+        elif (CONTENT_DIR / path).exists():
+            return CONTENT_DIR / path, path
+        else:
+            f = Path(path)
+            if f.exists() and blob:
+                return f, f"{blob}/{path}"
+    if not f.exists():
+        sys.exit(f"ERROR: verified pill links to {path}, but {f} does not exist")
+    return f, path
 
 
 def _python_snippets(path):
@@ -429,9 +463,13 @@ def _attach_verified_snippets(html):
         if not href:
             return tag
         path, _, anchor = htmllib.unescape(href.group(1)).partition("#")
-        f = _verified_file(path)
-        if f is None:
+        found = _verified_file(path)
+        if found is None:
             return tag
+        f, public = found
+        if public != path:
+            tag = tag.replace(href.group(0), f'href="{htmllib.escape(public)}#{htmllib.escape(anchor)}"'
+                              if anchor else f'href="{htmllib.escape(public)}"')
         title = re.search(r'\btitle="([^"]*)"', tag)
         names = [n.strip() for n in htmllib.unescape(title.group(1)).split(",")] if title else []
         names = [n for n in names if n] or ([anchor] if anchor else ["__file__"])

@@ -506,3 +506,24 @@ def test_verified_pill_to_a_file_elsewhere_stays_a_plain_link(tmp_path, monkeypa
                       '<a href="https://github.com/a/b/blob/main/t.py#test_a" title="test_a" class="verified">✓</a>')
     assert "data-snippets" not in post["content"] and post["verified_snippets"] == ""
 
+
+
+def test_verified_pill_relative_path_outside_content_becomes_a_github_link(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build, "_repo_blob_url", lambda: "https://github.com/o/r/blob/main")
+    (tmp_path / "content").mkdir(); (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_y.py").write_text("def test_a():\n    pass\n")
+    monkeypatch.setattr(build, "CONTENT_DIR", tmp_path / "content")
+    build._snippet_cache.clear()
+    p = tmp_path / "content" / "post.md"
+    p.write_text('title: T\ndate: 2025-01-01\n\n<a href="tests/test_y.py#test_a" title="test_a" class="verified">✓</a>\n')
+    post = build.process_post(p)
+    assert 'href="https://github.com/o/r/blob/main/tests/test_y.py#test_a"' in post["content"]
+    assert "data-snippets" in post["content"]
+
+
+def test_verified_pill_to_a_missing_local_file_fails_the_build(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="does not exist"):
+        _pill_post(tmp_path, monkeypatch,
+                   '<a href="test_nowhere.py#test_a" title="test_a" class="verified">✓</a>')
