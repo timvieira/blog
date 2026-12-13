@@ -59,8 +59,10 @@
                                     document.documentElement.clientWidth - p.width - 8));
     var top = r.bottom + p.height + 6 > window.innerHeight && r.top - p.height - 6 > 0
       ? r.top - p.height - 6 : r.bottom + 6;
-    pop.style.left = left + scrollX + 'px';
-    pop.style.top = top + scrollY + 'px';
+    // left and top are viewport coordinates; convert to the offset parent's (body may be positioned).
+    var o = pop.offsetParent ? pop.offsetParent.getBoundingClientRect() : {left: -scrollX, top: -scrollY};
+    pop.style.left = left - o.left + 'px';
+    pop.style.top = top - o.top + 'px';
     pop.style.visibility = '';
   }
 
