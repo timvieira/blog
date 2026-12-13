@@ -8,10 +8,23 @@ Each test checks one claim in the post, and the check marks in the post link her
 Requires numpy and scipy (scipy >= 1.7 for the LP duals from HiGHS); the backprop check also
 needs PyTorch, and is skipped without it.
 
+Contents:
+  MDP           a random finite MDP, with
+                  the program and its Lagrangian:  b, δ_π, J, constraint, L, grad_L
+                  values:  v_π, q(λ), q_π, v_star, q_star, slack(λ)
+                  the linear programs:  lp (discounted or average reward), dual_lp
+  fd_grad       central finite differences, used to check every derivative
+  greedy        the deterministic policy that is greedy in q
+  the tests, in the order of the post's sections:
+                  Value Functions by the Method of Lagrange Multipliers
+                  The Optimal Value Function Is the Optimal Multiplier
+                  Generalizations
+
 The class MDP follows the post's notation:
   bare symbols are free variables:   π[s,a] = π(a|s),  δ[s],  λ[s],  J(π, δ) = δᵀ r_π
   a subscript π marks what the policy determines:  r_π, P_π, δ_π, v_π, q_π, J_π = J(π, δ_π)
   a star marks the optimum:  v_star, q_star
+  b = (1-γ) p0 is the restart mass, and the arrays are p[s,a,s'] = p(s'|s,a) and r[s,a]
 """
 import numpy as np
 import pytest
@@ -56,6 +69,7 @@ class MDP:
         return self.b + self.γ * δ @ self.P_π(π) - δ
 
     def L(self, π, δ, λ):
+        "The Lagrangian, L(π, δ, λ) = J(π, δ) + (bᵀ + γ δᵀ P_π - δᵀ) λ."
         return self.J(π, δ) + self.constraint(π, δ) @ λ
 
     def grad_L(self, π, δ, λ):
