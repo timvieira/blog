@@ -383,7 +383,7 @@ def _repo_blob_url():
 
 def _verified_file(path):
     """For a pill's href (without its #anchor): the local file it names and the href to publish,
-    or None if the file is not one the build can read (another repo, not Python).
+    or None if it names no local file (e.g. a file in another repo).
 
     - /blog/... and https://timvieira.github.io/blog/... name a file in the blog's content/.
     - A GitHub link into the repo being built names the file at that path in the checkout.
@@ -391,8 +391,6 @@ def _verified_file(path):
       content/ isn't published, so its link becomes a GitHub link.
     A path that should be local but isn't there fails the build.
     """
-    if not path.endswith(".py"):
-        return None
     for prefix in BLOG_URLS:
         if path.startswith(prefix):
             f = BLOG_CONTENT_DIR / path[len(prefix):]
@@ -470,6 +468,8 @@ def _attach_verified_snippets(html):
         if public != path:
             tag = tag.replace(href.group(0), f'href="{htmllib.escape(public)}#{htmllib.escape(anchor)}"'
                               if anchor else f'href="{htmllib.escape(public)}"')
+        if f.suffix != ".py":       # only Python files get a popover
+            return tag
         title = re.search(r'\btitle="([^"]*)"', tag)
         names = [n.strip() for n in htmllib.unescape(title.group(1)).split(",")] if title else []
         names = [n for n in names if n] or ([anchor] if anchor else ["__file__"])

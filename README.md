@@ -79,8 +79,8 @@ Clicking it shows the test's source in a popover (`content/js/verified.js`, styl
 link to the bare file shows its module docstring. The file can be given as `/blog/...`, as a
 path relative to `content/` or (in a satellite) to the repo, or as a GitHub link into the repo
 being built. A relative path outside `content/` isn't published, so the build turns it into a
-GitHub link. A missing file or function fails the build; links into other repos, and non-Python
-files, stay plain links. Satellites get this too: their pages load the script from
+GitHub link. A missing file or function fails the build. Links into other repos stay plain
+links, and so do pills for non-Python files (no popover). Satellites get this too: their pages load the script from
 `/blog/js/verified.js`.
 
 **Mermaid diagrams** — fenced code blocks with `mermaid` language are rendered
