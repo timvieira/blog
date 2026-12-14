@@ -337,14 +337,20 @@ blockquote cite:before {
     margin: .5em 1.5em 1em 0
 }
 
-.force-wrap,
-article a,
-aside.sidebar a {
+.force-wrap {
     white-space: -moz-pre-wrap;
     white-space: -pre-wrap;
     white-space: -o-pre-wrap;
     white-space: pre-wrap;
     word-wrap: break-word
+}
+
+/* Links wrap long URLs, but a newline in the link's source text is just a space. */
+article a,
+aside.sidebar a {
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word
 }
 
 .group,
