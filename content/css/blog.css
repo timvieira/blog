@@ -1968,3 +1968,38 @@ mjx-container[display="true"]:not([data-fit-font-px]) {
 mjx-container[display="true"]:not([data-fit-font-px])::-webkit-scrollbar {
     display: none;
 }
+
+/* Table of contents: a post opts in with a [TOC] line (Python-Markdown's toc extension). */
+article .toc {
+    margin: 1.5em 0;
+    padding: 0.6em 1em;
+    border-left: 3px solid #d8d2c8;
+    font-size: 0.9em;
+    line-height: 1.5;
+}
+article .toc::before {
+    content: "Contents";
+    display: block;
+    font-weight: bold;
+    margin-bottom: 0.3em;
+}
+article .toc ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+article .toc ul ul {
+    padding-left: 1.2em;
+}
+article .toc li {
+    margin: 0.1em 0;
+    text-align: left;
+    padding-left: 1em;
+    text-indent: -1em;   /* a wrapped entry hangs */
+}
+article .toc a {
+    text-decoration: none;
+}
+article .toc a:hover {
+    text-decoration: underline;
+}
