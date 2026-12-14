@@ -1,4 +1,6 @@
 // Verified pills: clicking a ✓ shows the source of the tests it links to, in a popover.
+// Links to a Python file of the site (class="code-file", from _attach_file_snippets) open the
+// same popover, with the whole file or the function their #anchor names.
 //
 // The build (build.py, _attach_verified_snippets) gives each pill a data-snippets attribute
 // naming its snippets, and embeds their highlighted source as JSON in
@@ -15,9 +17,16 @@
   }
 
   // A link to the file, at the snippet's lines when the file is on GitHub.
+  function onGitHub(pill) {
+    return /github\.com\/[^/]+\/[^/]+\/blob\//.test(pill.getAttribute('href'));
+  }
   function fileLink(pill, s) {
     var file = pill.getAttribute('href').split('#')[0];
-    return /github\.com\/[^/]+\/[^/]+\/blob\//.test(file) ? file + '#L' + s.start + '-L' + s.end : file;
+    return onGitHub(pill) && !s.whole ? file + '#L' + s.start + '-L' + s.end : file;
+  }
+  function linkText(pill, s) {
+    if (s.whole) return (onGitHub(pill) ? 'view on GitHub' : 'open file') + ' →';
+    return 'lines ' + s.start + '–' + s.end + (onGitHub(pill) ? ' on GitHub' : '') + ' →';
   }
 
   function build(pill) {
@@ -35,7 +44,7 @@
       var link = document.createElement('a');
       link.href = fileLink(pill, s);
       link.target = '_blank';
-      link.textContent = 'lines ' + s.start + '–' + s.end + ' →';
+      link.textContent = linkText(pill, s);
       head.appendChild(name);
       head.appendChild(link);
       var body = document.createElement('pre');
@@ -84,7 +93,7 @@
     });
   }
 
-  document.querySelectorAll('a.verified[data-snippets]').forEach(function (pill) {
+  document.querySelectorAll('a.verified[data-snippets], a.code-file[data-snippets]').forEach(function (pill) {
     pill.addEventListener('click', function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // open the file as usual
       e.preventDefault();
@@ -97,7 +106,7 @@
     });
   });
   document.addEventListener('click', function (e) {
-    if (active && !active.contains(e.target) && !e.target.closest('a.verified')) dismiss();
+    if (active && !active.contains(e.target) && !e.target.closest('a.verified, a.code-file')) dismiss();
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') dismiss();

@@ -485,6 +485,45 @@ def _attach_verified_snippets(html):
     return _VERIFIED_RE.sub(attach, html), snippets
 
 
+_FILE_LINK_RE = re.compile(r'<a\b(?![^>]*\bclass=)[^>]*\bhref="([^"#]+\.py)(?:#([^"]*))?"[^>]*>')
+
+
+def _attach_file_snippets(html):
+    """Like _attach_verified_snippets, for an ordinary link to a Python file of this site (or,
+    for a satellite, of its repo): the link gets class="code-file" and a data-snippets
+    attribute, so that clicking it shows the file (or the function its #anchor names) in the
+    same popover, with a link to the file on GitHub.  Returns (html, snippets)."""
+    import html as htmllib
+    snippets = {}
+
+    def attach(m):
+        tag = m.group(0)
+        path, anchor = htmllib.unescape(m.group(1)), htmllib.unescape(m.group(2) or "")
+        if not re.match(r"[a-z]+:|/", path) and not (CONTENT_DIR / path).exists() and not Path(path).exists():
+            return tag                                   # a relative link to a file we don't have
+        found = _verified_file(path)
+        if found is None:
+            return tag                                   # e.g. a file in another repo
+        f, public = found
+        available = _python_snippets(f)
+        if anchor and anchor in available:
+            name, snippet = anchor, available[anchor]
+        else:
+            from pygments import highlight
+            from pygments.lexers import PythonLexer
+            source = f.read_text(encoding="utf-8")
+            name = "__whole__"
+            snippet = {"name": f.name, "start": 1, "end": len(source.splitlines()), "whole": True,
+                       "html": highlight(source, PythonLexer(), HtmlFormatter(nowrap=True))}
+        key = f"{path}::{name}"
+        snippets[key] = snippet
+        if public != path:
+            tag = tag.replace(m.group(1), htmllib.escape(public), 1)
+        return tag[:-1] + f' class="code-file" data-snippets="{htmllib.escape(key)}">'
+
+    return _FILE_LINK_RE.sub(attach, html), snippets
+
+
 def render_markdown(body):
     """Render markdown string to HTML with math-friendly settings."""
     body = _convert_sidenotes(body)
@@ -578,6 +617,8 @@ def process_post(filepath):
 
     # Embed the source of the tests that verified pills link to
     content, snippets = _attach_verified_snippets(content)
+    content, file_snippets = _attach_file_snippets(content)
+    snippets.update(file_snippets)
 
     # Rewrite absolute self-links to relative (only in href/src attributes,
     # not in plain text like bibtex entries where URLs should stay absolute)

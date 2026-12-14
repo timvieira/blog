@@ -540,3 +540,25 @@ def test_verified_pill_to_a_non_python_file_is_published_but_has_no_popover(tmp_
     post = build.process_post(p)
     assert 'href="https://github.com/o/r/blob/main/bench/x.R"' in post["content"]
     assert "data-snippets" not in post["content"]
+
+
+# ── links to Python files ───────────────────────────────────────────
+
+def test_link_to_a_python_file_opens_the_whole_file(tmp_path, monkeypatch):
+    post = _pill_post(tmp_path, monkeypatch, ' See [the tests](downloads/test_x.py).')
+    assert 'class="code-file" data-snippets="downloads/test_x.py::__whole__"' in post["content"]
+    s = json.loads(post["verified_snippets"])["downloads/test_x.py::__whole__"]
+    assert (s["name"], s["start"], s["end"], s["whole"]) == ("test_x.py", 1, 15, True)
+    assert "Module docstring." in s["html"] and "test_b" in s["html"]
+
+
+def test_link_to_a_python_function_opens_that_function(tmp_path, monkeypatch):
+    post = _pill_post(tmp_path, monkeypatch, ' See [test_a](downloads/test_x.py#test_a).')
+    assert 'data-snippets="downloads/test_x.py::test_a"' in post["content"]
+
+
+def test_links_elsewhere_or_to_missing_files_stay_plain(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    post = _pill_post(tmp_path, monkeypatch,
+                      ' [a](https://github.com/a/b/blob/main/t.py) [b](missing.py) [c](notes.txt)')
+    assert "code-file" not in post["content"] and post["verified_snippets"] == ""
