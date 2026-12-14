@@ -1554,7 +1554,8 @@ body { counter-reset: sidenote; }
 
 /* Verified-identity pills (✓ footnote markers) */
 a.verified {
-    display: inline-block;
+    display: inline;
+    white-space: nowrap;
     background: #e8e8e8;
     color: #888;
     font-size: 0.6em;
