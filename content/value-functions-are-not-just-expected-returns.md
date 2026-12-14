@@ -492,8 +492,8 @@ $\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$, so $J_\pi = \mathbf{b}^\top
 So far, the policy has been fixed. What about optimizing it? Let's put $\pi$
 back in as a decision variable, along with its constraints, $\pi(a \mid s) \ge
 0$ and $\sum_a \pi(a \mid s) = 1$. As written, the problem is not convex: the
-constraints multiply $\boldsymbol{\delta}$ by $\pi$. But there's a classic trick ([Manne,
-1960](https://doi.org/10.1287/mnsc.6.3.259)). Change variables to the joint state–action frequencies,
+constraints multiply $\boldsymbol{\delta}$ by $\pi$. But there's a classic trick
+([Manne, 1960](https://doi.org/10.1287/mnsc.6.3.259)). Change variables to the joint state–action frequencies,
 $\mu(s,a) = \delta(s)\, \pi(a \mid s)$. Everything becomes linear:
 
 $$
@@ -506,7 +506,7 @@ $$
 $$
 
 We can recover the original variables from a solution:
-$\delta(s) = \sum_a \mu(s,a)$ and $\pi(a \mid s) = \mu(s,a)/\delta(s)$.
+$\delta(s) = \sum_a \mu(s,a)$ and $\pi(a \mid s) = \mu(s,a)/\delta(s).$
 The sum-to-one constraint on $\pi$ is automatic.
 
 The Lagrangian now has two kinds of multipliers: $\lambda(s')$ for the balance
@@ -932,7 +932,9 @@ I have coded up and tested every claim in this post. The code only needs numpy
 and scipy, plus PyTorch for the backprop check:
 [test_value_functions.py](/blog/downloads/value-functions/test_value_functions.py).
 Its `MDP` class uses the post's notation, with methods such as `δ_π`, `v_π`,
-`q_π` and `J`. Here's the heart of it: the Lagrangian's partial derivatives,
+`q_π` and `J`, and
+[saddle_lp.py](/blog/downloads/value-functions/saddle_lp.py) uses the same
+class for the saddle-point comparison. Here's the heart of it: the Lagrangian's partial derivatives,
 and the check that the partial derivative with respect to the policy, at the
 solutions of the forward and backward passes, is the total derivative of the
 return.
