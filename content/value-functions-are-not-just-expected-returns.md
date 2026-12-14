@@ -844,7 +844,9 @@ $\lVert r \rVert/(1-\gamma)$, while the primal variables carry total mass only
 $1-\gamma$. On a random 50-state MDP, these changes take the method from no
 progress in 40,000 matrix–vector products to $\lVert \mathbf{v} - \mathbf{v}^*
 \rVert_\infty < 10^{-8}$ in about 5,000.<a href="/blog/downloads/value-functions/test_value_functions.py#test_restarted_pdhg" title="test_restarted_pdhg" class="verified" target="_blank">✓</a> Value iteration needs
-about 200. It exploits a contraction that a generic LP method knows nothing
+about 200. (The naive and improved solvers are side by side in
+[saddle_lp.py](/blog/downloads/value-functions/saddle_lp.py).) Value iteration
+exploits a contraction that a generic LP method knows nothing
 about, and exact policy evaluation is a really good block-coordinate step when
 you can afford it. The interesting cases are the ones where you can't.
 
