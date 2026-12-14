@@ -658,9 +658,20 @@ def build():
                 seen_tags[tag] = True
     all_tags = list(seen_tags.keys())
 
-    # Render all posts (including drafts), skip external-link posts
+    # Render all posts (including drafts); an external-link post gets only a redirect at its
+    # slug, so links to it from before it moved to its own site still work
     for post in posts:
         if post["external_url"]:
+            post_dir = OUTPUT_DIR / post["url"]
+            post_dir.mkdir(parents=True, exist_ok=True)
+            target = post["external_url"]
+            (post_dir / "index.html").write_text(
+                f'<!DOCTYPE html><html><head>'
+                f'<meta http-equiv="refresh" content="0; url={target}">'
+                f'<link rel="canonical" href="{target}">'
+                f'</head><body>'
+                f'Redirecting to <a href="{target}">{post["title"]}</a>'
+                f'</body></html>', encoding="utf-8")
             continue
         post_dir = OUTPUT_DIR / post["url"]
         post_dir.mkdir(parents=True, exist_ok=True)
