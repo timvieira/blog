@@ -2003,3 +2003,21 @@ article .toc a {
 article .toc a:hover {
     text-decoration: underline;
 }
+
+/* Symbol definitions (js/symbols.js): hover over a symbol in the math to see its definition.
+   Only colors change on hover, so the math never moves. */
+mjx-container [class*="sym-"] { cursor: help; border-radius: 2px; }
+mjx-container [class*="sym-"]:hover { background-color: rgba(255, 213, 79, 0.35); }
+.symbol-popover {
+    position: absolute;
+    z-index: 1000;
+    max-width: min(420px, calc(100vw - 16px));
+    padding: 0.45em 0.7em;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    font-size: 0.85em;
+    line-height: 1.45;
+}
+.symbol-popover p { margin: 0; }

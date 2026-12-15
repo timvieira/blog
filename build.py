@@ -209,6 +209,36 @@ def _extract_macros(body):
     return body, macros
 
 
+def _extract_symbols(body):
+    """Extract a <symbols>...</symbols> glossary, return (body_without_it, [(tex, definition), ...]).
+
+    One symbol per line, `TeX :: definition`, where the definition is markdown (with math).
+    Each listed symbol is tagged in the post's math so that hovering over it shows its
+    definition (see js/symbols.js).
+    """
+    m = re.search(r'<symbols>(.*?)</symbols>', body, re.DOTALL)
+    if not m:
+        return body, []
+    symbols = []
+    for line in m.group(1).strip().splitlines():
+        if '::' in line:
+            tex, definition = line.split('::', 1)
+            symbols.append((tex.strip(), definition.strip()))
+    return body[:m.start()] + body[m.end():], symbols
+
+
+def _wrap_symbols(math, symbols):
+    """Wrap each glossary symbol in a math string as \\class{sym-i}{...}, longest match first."""
+    if not symbols:
+        return math
+    order = sorted(range(len(symbols)), key=lambda i: -len(symbols[i][0]))
+    # A superscript that follows (e.g. ^\\top) goes inside the wrap, so it still stacks over a subscript.
+    pattern = re.compile('(' + '|'.join(re.escape(symbols[i][0]) for i in order) + r')'
+                         r'(\^(?:\\[A-Za-z]+|\{[^{}]*\}|[^\\{]))?')
+    index = {tex: i for i, (tex, _) in enumerate(symbols)}
+    return pattern.sub(lambda m: f'\\class{{sym-{index[m.group(1)]}}}{{{m.group(0)}}}', math)
+
+
 def _convert_sidenotes(body):
     """Convert <footnote>...</footnote> to sidenote markup."""
     return re.sub(
@@ -524,11 +554,13 @@ def _attach_file_snippets(html):
     return _FILE_LINK_RE.sub(attach, html), snippets
 
 
-def render_markdown(body):
-    """Render markdown string to HTML with math-friendly settings."""
+def render_markdown(body, symbols=None):
+    """Render markdown string to HTML with math-friendly settings.  Glossary symbols in the
+    math are tagged for hover definitions (see _extract_symbols)."""
     body = _convert_sidenotes(body)
     body = _convert_simple_footnotes(body)
     body, placeholders = _protect_math(body)
+    placeholders = [_wrap_symbols(p, symbols) for p in placeholders]
     body, mermaid_blocks = _protect_mermaid(body)
     body, theorem_blocks = _protect_theorem_blocks(body)
     body = _render_md_in_html_blocks(body)
@@ -567,6 +599,7 @@ def process_post(filepath):
 
     # Extract LaTeX macros for MathJax config
     body, tex_macros = _extract_macros(body)
+    body, symbols = _extract_symbols(body)
 
     # Check for notebook embedding (supports multiple {% notebook %} tags)
     nb_matches = list(NOTEBOOK_RE.finditer(body))
@@ -594,7 +627,7 @@ def process_post(filepath):
             parts.append(render_markdown(post))
         content = "\n".join(parts)
     else:
-        content = render_markdown(body)
+        content = render_markdown(body, symbols)
 
     # Parse date
     date_str = meta.get("date", "")
@@ -640,6 +673,9 @@ def process_post(filepath):
         "old_url": old_url,
         "draft": is_draft,
         "tex_macros": tex_macros,
+        "symbol_defs": json.dumps({f"sym-{i}": {"tex": tex, "html": render_markdown(d)}
+                                   for i, (tex, d) in enumerate(symbols)},
+                                  ensure_ascii=False).replace("</", "<\\/") if symbols else "",
         "verified_snippets": json.dumps(snippets, ensure_ascii=False).replace("</", "<\\/") if snippets else "",
         "external_url": meta.get("external_url", ""),
         # Closing "cite this post" block; off for satellites and with `cite: false`

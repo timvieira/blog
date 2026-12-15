@@ -562,3 +562,29 @@ def test_links_elsewhere_or_to_missing_files_stay_plain(tmp_path, monkeypatch):
     post = _pill_post(tmp_path, monkeypatch,
                       ' [a](https://github.com/a/b/blob/main/t.py) [b](missing.py) [c](notes.txt)')
     assert "code-file" not in post["content"] and post["verified_snippets"] == ""
+
+
+# ── symbol definitions ─────────────────────────────────────────────
+
+def test_extract_symbols():
+    body = "Intro.\n<symbols>\n\\mathbf{b} :: The restart mass.\nq_\\pi :: The action value, $q_\\pi(s,a)$.\n</symbols>\nBody."
+    cleaned, symbols = build._extract_symbols(body)
+    assert "symbols>" not in cleaned
+    assert symbols == [("\\mathbf{b}", "The restart mass."), ("q_\\pi", "The action value, $q_\\pi(s,a)$.")]
+
+
+def test_wrap_symbols_longest_first_and_superscripts_stay_stacked():
+    symbols = [("\\boldsymbol{\\lambda}", ""), ("q_{\\boldsymbol{\\lambda}}", ""), ("\\boldsymbol{\\delta}_\\pi", "")]
+    out = build._wrap_symbols("q_{\\boldsymbol{\\lambda}}(s,a) + \\boldsymbol{\\lambda} + \\boldsymbol{\\delta}_\\pi^\\top", symbols)
+    assert out == ("\\class{sym-1}{q_{\\boldsymbol{\\lambda}}}(s,a) + \\class{sym-0}{\\boldsymbol{\\lambda}}"
+                   " + \\class{sym-2}{\\boldsymbol{\\delta}_\\pi^\\top}")
+
+
+def test_render_markdown_tags_symbols_only_in_math():
+    html = build.render_markdown("The vector $\\mathbf{b}$ and the word mathbf{b}.", [("\\mathbf{b}", "")])
+    assert "$\\class{sym-0}{\\mathbf{b}}$" in html
+    assert "the word mathbf{b}" in html
+
+
+def test_no_symbols_leaves_math_alone():
+    assert build._wrap_symbols("\\mathbf{b}", []) == "\\mathbf{b}"

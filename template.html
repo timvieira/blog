@@ -357,6 +357,10 @@
     })();
   </script>
   {% endif %}
+{% if post and post.symbol_defs %}
+<script type="application/json" id="symbol-defs">{{ post.symbol_defs }}</script>
+<script defer src="{{ symbols_js_url | default(root ~ '/js/symbols.js') }}"></script>
+{% endif %}
 {% if post and post.verified_snippets %}
 <script type="application/json" id="verified-snippets">{{ post.verified_snippets }}</script>
 <script defer src="{{ verified_js_url | default(root ~ '/js/verified.js') }}"></script>

@@ -28,6 +28,7 @@ BLOG_CONTENT_DIR = BLOG_DIR / "content"
 BLOG_CSS_URL = "/blog/css/blog.css"
 
 SATELLITE_TEMPLATE_VARS = {"css_url": BLOG_CSS_URL, "verified_js_url": "/blog/js/verified.js",
+                           "symbols_js_url": "/blog/js/symbols.js",
                            "blog_url": "https://timvieira.github.io/blog/"}
 
 DEFAULTS = {

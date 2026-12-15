@@ -62,6 +62,18 @@ processing.
 
 These are passed to MathJax's `tex.macros` config.
 
+**Symbol definitions** — list a post's symbols in a `<symbols>` block, one per line as
+`TeX :: definition` (markdown, with math):
+
+```html
+<symbols>
+\mathbf{b} :: The restart mass, $\mathbf{b} = (1-\gamma)\, \mathbf{p}_0$.
+</symbols>
+```
+
+The build tags each symbol in the post's math, and hovering over it (or tapping it) shows its
+definition (`js/symbols.js`). The TeX must match how the post spells the symbol.
+
 **Sidenotes** — `<footnote>text</footnote>` renders as a margin sidenote.
 
 **Legacy footnotes** — `[ref]text[/ref]` is converted to standard markdown
