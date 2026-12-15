@@ -78,8 +78,25 @@
     clearTimeout(timer);
     timer = setTimeout(dismiss, 200);
   });
+  // Symbols are small on a phone, so a tap that misses every symbol goes to the nearest one
+  // within TAP_SLOP pixels: an invisible tap area that moves nothing on the page.
+  var TAP_SLOP = 12;
+  function nearestSymbol(e) {
+    if (e.target.closest && e.target.closest('a, button, summary, input, label, .symbol-popover')) return null;
+    var best = null, bestDist = TAP_SLOP;
+    var els = document.querySelectorAll('mjx-container [class*="sym-"]');
+    for (var i = 0; i < els.length; i++) {
+      var r = els[i].getBoundingClientRect();
+      if (!r.width || r.bottom < e.clientY - TAP_SLOP || r.top > e.clientY + TAP_SLOP) continue;
+      var dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      var dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bestDist && symbolOf(els[i])) { best = els[i]; bestDist = d; }
+    }
+    return best;
+  }
   document.addEventListener('click', function (e) {
-    var el = symbolAt(e.target);
+    var el = symbolAt(e.target) || (fromTouch() ? nearestSymbol(e) : null);
     if (el) {
       clearTimeout(timer);
       if (active && active.symbol === el && active.pinned) dismiss(); else show(el, true);
