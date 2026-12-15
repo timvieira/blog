@@ -34,9 +34,12 @@
     pop.style.visibility = '';
   }
 
-  function show(el) {
+  // Hovering shows a definition while the pointer is on the symbol or the box; clicking (or
+  // tapping) pins it open until you click elsewhere, click the symbol again, or press Escape.
+  function show(el, pin) {
     var key = symbolOf(el);
-    if (!key || (active && active.symbol === el)) return;
+    if (!key) return;
+    if (active && active.symbol === el) { if (pin) active.pinned = true; return; }
     dismiss();
     var pop = document.createElement('div');
     pop.className = 'symbol-popover';
@@ -46,8 +49,9 @@
     document.body.appendChild(pop);
     active = pop;
     active.symbol = el;
+    active.pinned = !!pin;
     pop.addEventListener('mouseenter', function () { clearTimeout(timer); });   // stay open while read
-    pop.addEventListener('mouseleave', function () { timer = setTimeout(dismiss, 200); });
+    pop.addEventListener('mouseleave', function () { if (!pop.pinned) timer = setTimeout(dismiss, 200); });
     MathJax.typesetPromise([pop]).then(function () { if (active === pop) place(pop, el); });
   }
 
@@ -64,20 +68,21 @@
   function fromTouch() { return Date.now() - touchedAt < 1000; }
   document.addEventListener('mouseover', function (e) {
     var el = symbolAt(e.target);
-    if (!el || fromTouch()) return;
+    if (!el || fromTouch() || (active && active.pinned)) return;
     clearTimeout(timer);
     timer = setTimeout(function () { show(el); }, 150);
   });
   document.addEventListener('mouseout', function (e) {
     var el = symbolAt(e.target);
-    if (!el || fromTouch() || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    if (!el || fromTouch() || (active && active.pinned) || (e.relatedTarget && el.contains(e.relatedTarget))) return;
     clearTimeout(timer);
     timer = setTimeout(dismiss, 200);
   });
-  document.addEventListener('click', function (e) {   // touch screens have no hover
+  document.addEventListener('click', function (e) {
     var el = symbolAt(e.target);
     if (el) {
-      if (active && active.symbol === el) dismiss(); else show(el);
+      clearTimeout(timer);
+      if (active && active.symbol === el && active.pinned) dismiss(); else show(el, true);
     } else if (active && !active.contains(e.target)) {
       dismiss();
     }
