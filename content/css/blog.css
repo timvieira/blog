@@ -2010,6 +2010,7 @@ mjx-container [class*="sym-"] { cursor: help; border-radius: 2px; }
 mjx-container [class*="sym-"]:hover { background-color: rgba(255, 213, 79, 0.35); }
 .symbol-popover {
     position: absolute;
+    box-sizing: border-box;
     z-index: 1000;
     max-width: min(420px, calc(100vw - 16px));
     padding: 0.45em 0.7em;
