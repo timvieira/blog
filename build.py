@@ -227,16 +227,104 @@ def _extract_symbols(body):
     return body[:m.start()] + body[m.end():], symbols
 
 
+# Commands whose brace argument is part of the symbol (\mathbf{v}), commands whose arguments are
+# not math to search (\text{s.t.}), and operators whose scripts hold symbols (\max_{\mu}).
+_SYMBOL_ARG_CMDS = {"mathbf", "boldsymbol", "mathcal", "mathbb", "mathsf", "hat", "tilde", "bar", "vec"}
+_SKIP_ARG_CMDS = {"text", "mathrm", "operatorname", "textbf", "textit", "begin", "end", "label", "tag",
+                  "class", "href", "newcommand"}
+_SCRIPT_OPERATORS = {r"\sum", r"\partial", r"\nabla", r"\Pr", r"\prod", r"\max", r"\min", r"\arg", r"\mathbb{E}", r"\lim", "|", r"\Big|",
+                     r"\big|", r"\right|"}
+_TEX_TOKEN = re.compile(r"\\[A-Za-z]+\*?|\\.|\s+|.", re.DOTALL)
+
+
+def _tex_items(math, i=0):
+    """Parse TeX into items: (start, end, kind) with kind 'cmd', 'group' or 'char'; group items
+    also carry their children.  Returns (items, index after the closing brace or end)."""
+    items = []
+    while i < len(math):
+        c = math[i]
+        if c == "}":
+            return items, i + 1
+        if c == "{":
+            children, j = _tex_items(math, i + 1)
+            items.append((i, j, "group", children))
+            i = j
+            continue
+        m = _TEX_TOKEN.match(math, i)
+        tok = m.group(0)
+        if not tok.isspace():
+            items.append((i, m.end(), "cmd" if tok.startswith("\\") and tok[1:2].isalpha() else "char", None))
+        i = m.end()
+    return items, i
+
+
+def _norm(tex):
+    """Spelling-insensitive form of a symbol: no spaces, no braces around a single-token script."""
+    tex = re.sub(r"\s+", "", tex)
+    return re.sub(r"([_^])\{(\\[A-Za-z]+|[^{}\\])\}", r"\1\2", tex)
+
+
 def _wrap_symbols(math, symbols):
-    """Wrap each glossary symbol in a math string as \\class{sym-i}{...}, longest match first."""
+    """Wrap each glossary symbol in a math string as \\class{sym-i}{...}.
+
+    The math is parsed into symbols with their scripts (a base such as \\mathbf{v} or \\pi, then an
+    optional subscript and superscript).  A symbol is wrapped, scripts included, when its base and
+    subscript (with or without its superscript) is in the glossary, or its base is and it has no
+    subscript.  Command names, \\text{...} and the like, and the scripts of symbols are left alone,
+    so \\pi in \\mathbf{r}_\\pi is not wrapped; the scripts of operators such as \\max are searched.
+    """
     if not symbols:
         return math
-    order = sorted(range(len(symbols)), key=lambda i: -len(symbols[i][0]))
-    # A superscript that follows (e.g. ^\\top) goes inside the wrap, so it still stacks over a subscript.
-    pattern = re.compile('(' + '|'.join(re.escape(symbols[i][0]) for i in order) + r')'
-                         r'(\^(?:\\[A-Za-z]+|\{[^{}]*\}|[^\\{]))?')
-    index = {tex: i for i, (tex, _) in enumerate(symbols)}
-    return pattern.sub(lambda m: f'\\class{{sym-{index[m.group(1)]}}}{{{m.group(0)}}}', math)
+    index = {_norm(tex): i for i, (tex, _) in enumerate(symbols)}
+    edits = []                                           # (start, end, i)
+
+    def walk(items):
+        k = 0
+        while k < len(items):
+            start, end, kind, children = items[k]
+            if kind == "group":
+                walk(children)
+                k += 1
+                continue
+            name = math[start + 1:end] if kind == "cmd" else None
+            if name in _SKIP_ARG_CMDS:                   # skip the command and its brace arguments
+                k += 1
+                while k < len(items) and items[k][2] == "group":
+                    k += 1
+                continue
+            base_end, k2 = end, k + 1
+            if name in _SYMBOL_ARG_CMDS and k2 < len(items) and items[k2][2] == "group":
+                base_end, k2 = items[k2][1], k2 + 1
+            base = math[start:base_end]
+            scripts = {}
+            while k2 + 1 < len(items) and math[items[k2][0]:items[k2][1]] in ("_", "^") \
+                    and math[items[k2][0]:items[k2][1]] not in scripts:
+                scripts[math[items[k2][0]:items[k2][1]]] = items[k2 + 1]
+                k2 += 2
+            sub, sup = scripts.get("_"), scripts.get("^")
+            text = lambda it: math[it[0]:it[1]] if it else ""
+            atom_end = max([base_end] + [it[1] for it in scripts.values()])
+            candidates = [base + ("_" + text(sub) if sub else "") + ("^" + text(sup) if sup else "")]
+            if sub and sup:
+                candidates.append(base + "_" + text(sub))
+            elif sup:
+                candidates.append(base)
+            hit = next((index[_norm(c)] for c in candidates if _norm(c) in index), None)
+            if hit is not None:
+                edits.append((start, atom_end, hit))
+            else:
+                # The scripts of an operator (\max_{\mu}) hold symbols; a subscript of anything
+                # else is part of its name (r_\pi), but a superscript may still hold one.
+                operator = _norm(base) in _SCRIPT_OPERATORS
+                for mark, it in scripts.items():
+                    if it[2] == "group" and (operator or mark == "^"):
+                        walk(it[3])
+            k = k2
+
+    walk(_tex_items(math)[0])
+    for start, end, i in sorted(edits, reverse=True):
+        math = math[:start] + f"\\class{{sym-{i}}}{{{math[start:end]}}}" + math[end:]
+    return math
 
 
 def _convert_sidenotes(body):

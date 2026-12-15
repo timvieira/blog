@@ -580,6 +580,20 @@ def test_wrap_symbols_longest_first_and_superscripts_stay_stacked():
                    " + \\class{sym-2}{\\boldsymbol{\\delta}_\\pi^\\top}")
 
 
+def test_wrap_symbols_single_letters_skip_commands_names_and_text():
+    symbols = [("r", ""), ("\\mathbf{r}_\\pi", ""), ("\\pi", "")]
+    out = build._wrap_symbols("\\left( r(s,a) \\right) + \\mathbf{r}_\\pi + r_\\pi \\text{for r}", symbols)
+    assert out == ("\\left( \\class{sym-0}{r}(s,a) \\right) + \\class{sym-1}{\\mathbf{r}_\\pi}"
+                   " + r_\\pi \\text{for r}")
+
+
+def test_wrap_symbols_scripts_of_operators_and_spellings():
+    symbols = [("\\mu", ""), ("\\pi^*", ""), ("J_\\pi", "")]
+    out = build._wrap_symbols("\\max_{\\mu \\ge 0} J_{\\pi} + \\pi_\\theta + \\pi^{*}", symbols)
+    assert out == ("\\max_{\\class{sym-0}{\\mu} \\ge 0} \\class{sym-2}{J_{\\pi}} + \\pi_\\theta"
+                   " + \\class{sym-1}{\\pi^{*}}")
+
+
 def test_render_markdown_tags_symbols_only_in_math():
     html = build.render_markdown("The vector $\\mathbf{b}$ and the word mathbf{b}.", [("\\mathbf{b}", "")])
     assert "$\\class{sym-0}{\\mathbf{b}}$" in html

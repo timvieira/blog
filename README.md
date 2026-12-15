@@ -72,7 +72,10 @@ These are passed to MathJax's `tex.macros` config.
 ```
 
 The build tags each symbol in the post's math, and hovering over it (or tapping it) shows its
-definition (`js/symbols.js`). The TeX must match how the post spells the symbol.
+definition (`js/symbols.js`). The build reads the math as symbols with their scripts, so
+`r` tags $r(s,a)$ but not the `r` in `\right` or the subscripted $r_\pi$ (list that as its own
+symbol); a superscript that is not listed rides along ($\mathbf{b}^\top$ uses `\mathbf{b}`), and
+braces around a one-token script don't matter (`J_\pi` matches `J_{\pi}`).
 
 **Sidenotes** — `<footnote>text</footnote>` renders as a margin sidenote.
 
