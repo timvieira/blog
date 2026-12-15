@@ -232,7 +232,7 @@ def _extract_symbols(body):
 _SYMBOL_ARG_CMDS = {"mathbf", "boldsymbol", "mathcal", "mathbb", "mathsf", "hat", "tilde", "bar", "vec"}
 _SKIP_ARG_CMDS = {"text", "mathrm", "operatorname", "textbf", "textit", "begin", "end", "label", "tag",
                   "class", "href", "newcommand"}
-_SCRIPT_OPERATORS = {r"\sum", r"\partial", r"\nabla", r"\Pr", r"\prod", r"\max", r"\min", r"\arg", r"\mathbb{E}", r"\lim", "|", r"\Big|",
+_SCRIPT_OPERATORS = {r"\sum", r"\partial", r"\nabla", r"\Pr", r"\prod", r"\max", r"\min", r"\arg", r"\mathbb{E}", r"\E", r"\lim", "|", r"\Big|",
                      r"\big|", r"\right|"}
 _TEX_TOKEN = re.compile(r"\\[A-Za-z]+\*?|\\.|\s+|.", re.DOTALL)
 
