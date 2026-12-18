@@ -1,6 +1,5 @@
 title: Value Functions Are Not Just Expected Returns
-date: 2026-12-11
-status: draft
+date: 2026-12-18
 tags: RL, Lagrange-multipliers, optimization, linear-programming, implicit-function-theorem, gradient
 external_url: https://timvieira.github.io/value-functions-are-lagrange-multipliers/
 
