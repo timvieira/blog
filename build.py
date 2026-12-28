@@ -802,8 +802,10 @@ def _summary(html):
     """The opening sentences of a post, for link previews. Empty if it opens with math, since later
     paragraphs make little sense by themselves."""
     import html as htmllib
-    html = re.sub(r"<(style|script|details|div class=\"theorem\").*?</\1>|<span class=\"margin-note.*?</span>", " ", html, flags=re.DOTALL)
-    for p in re.findall(r"<p>(.*?)</p>", html, re.DOTALL)[:1]:
+    html = re.sub(r'<(style|script|details)\b.*?</\1>|<div class="theorem.*?</div>', " ", html, flags=re.DOTALL)
+    # an opening paragraph that is a side note or the key to the check marks doesn't count
+    paragraphs = [p for p in re.findall(r"<p>(.*?)</p>", html, re.DOTALL) if not re.match(r'\s*<(\w+)[^>]*class="[^"]*(?:margin-note|verified)', p)]
+    for p in paragraphs[:1]:
         text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", p))).strip()
         out = ""
         for sentence in re.findall(r".+?[.!?][\"\u201d)]*(?=\s|$)", text):
