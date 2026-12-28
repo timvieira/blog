@@ -12,6 +12,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% if (post is defined and post.draft) or heading is defined %}<meta name="robots" content="noindex">{% endif %}
   {% if post is defined and post.external_url %}<link rel="canonical" href="{{ post.external_url }}">{% endif %}
+  {% if page_type == "article" and not (post.head is defined and 'og:image' in post.head) %}
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="{{ post.title | striptags | e }}">
+  {% if post.summary %}<meta name="description" content="{{ post.summary | e }}">
+  <meta property="og:description" content="{{ post.summary | e }}">{% endif %}
+  <meta property="og:image" content="{{ preview }}">
+  {% if not post.image %}<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  {% elif page_type == "archive" and heading is not defined %}
+  <meta property="og:title" content="Blog, {{ author }}">
+  <meta property="og:image" content="{{ home }}critters/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endif %}
   <link rel="icon" href="/critters/icon.svg" type="image/svg+xml">
   <link rel="icon" href="/critters/icon.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/critters/touch-icon.png">
