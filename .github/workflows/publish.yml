@@ -7,7 +7,7 @@ on:
     branches: [master]
   pull_request:
   schedule:
-    - cron: "41 9 * * *"   # once a day: pick up changes to the look (below) and to posts with a site of their own
+    - cron: "41 9 * * *"   # once a day: pick up changes to the posts with a site of their own
   workflow_dispatch:
 
 permissions:
@@ -30,12 +30,6 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest tests/
       - run: python build.py
-      # The look: frames every page in the homepage's style (see critters/blog.py there).
-      - uses: actions/checkout@v7
-        with:
-          repository: timvieira/timvieira.github.com
-          path: _site
-      - run: python _site/critters/blog.py . output/blog
       - uses: actions/upload-pages-artifact@v5
         with:
           path: output/blog

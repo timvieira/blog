@@ -1,27 +1,32 @@
 <!DOCTYPE html>
-<html class="no-js" lang="en">
+<html lang="en">
+{# Every page of the blog, and of the posts with a site of their own. The look is the homepage's: its bar, styles and critters load from
+   https://timvieira.github.io/critters/ (built in the homepage repo; see its CLAUDE.md). /blog/css/blog.css has the parts that belong to
+   articles (notebooks, sidenotes, proofs, popovers); it sits in a lower layer, so the critters' article.css wins over it. #}
+{% set home = "https://timvieira.github.io/" %}
+{% set blog = blog_url | default(root ~ '/') %}
 <head>
   <meta charset="utf-8">
-  {% if page_type == "article" %}
-  <title>{{ post.title }} &mdash; {{ site_name }}</title>
-  {% else %}
-  <title>{{ site_name }}</title>
-  {% endif %}
-
-  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&display=swap"
-        rel="stylesheet">
-
+  <title>{% if page_type == "article" %}{{ post.title | striptags }}{% else %}{{ heading | default("Blog") }}, {{ author }}{% endif %}</title>
   <meta name="author" content="{{ author }}">
-  <meta name="HandheldFriendly" content="True">
-  <meta name="MobileOptimized" content="320">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <link href="{{ root }}/favicon.png" rel="icon">
+  {% if (post is defined and post.draft) or heading is defined %}<meta name="robots" content="noindex">{% endif %}
+  {% if post is defined and post.external_url %}<link rel="canonical" href="{{ post.external_url }}">{% endif %}
+  <link rel="icon" href="/critters/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/critters/icon.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/critters/touch-icon.png">
   <link rel="alternate" type="application/atom+xml" title="{{ site_name }} Atom Feed" href="{{ root }}/atom.xml">
-  <link rel="stylesheet" href="{{ root }}/pygments.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap">
+  {% if page_type == "article" %}
+  <style>
+    @layer blog, post;
+    @import url({{ css_url | default(root ~ '/css/blog.css') }}) layer(blog);
+    @import url({{ root }}/pygments.css) layer(blog);
+  </style>
+  <link rel="stylesheet" href="/critters/frame.css">
+  <link rel="stylesheet" href="/critters/article.css">
 
-  <link rel="stylesheet" href="{{ css_url | default(root ~ '/css/blog.css') }}">
-
+  {% if post.head is defined %}{{ post.head }}{% else %}
   <!-- MathJax 3 -->
   <script>
     // A display equation wider than its column (e.g., on a phone) is shrunk to fit,
@@ -68,41 +73,33 @@
     };
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  {% endif %}
+  {% else %}
+  <link rel="stylesheet" href="/critters/archive.css">
+  {% endif %}
 </head>
 
-<body>
-  <header role="banner"><hgroup>
-    <h1><a href="{{ blog_url | default(root ~ '/index.html') }}">{{ site_name }}</a></h1>
-    <nav role="navigation">
-      <a href="https://timvieira.github.io/">About</a>
-      <a href="{{ blog_url | default(root ~ '/index.html') }}">Archive</a>
-    </nav>
-  </hgroup></header>
-  <div id="main">
-    <div id="content">
+<body{% if post is defined and post.body_attrs %}{{ post.body_attrs }}{% endif %}>
+<div id="inside">
+<nav id="doors" aria-label="Sections"><canvas id="guide" data-act="guide" data-size="fit" aria-hidden="true"></canvas><div class="wrap"><a id="home" href="{{ home }}" aria-label="{{ author }}, home"><canvas data-act="badge" data-size="452x262" style="aspect-ratio:452/262"></canvas></a><a href="{{ home }}#papers">Papers</a><a href="{{ blog }}" aria-current="true">Blog</a><a href="{{ home }}#about">About</a><a href="{{ home }}#fun">Fun</a></div></nav>
 
 {% if page_type == "article" %}
-
-<div>
-  <article class="hentry" role="article">
-    <header>
-      <h1 class="entry-title" style="view-transition-name: title-{{ post.slug }}">{{ post.title }}</h1>
-      <p class="meta">
-        <time datetime="{{ post.date.isoformat() }}" pubdate>{{ post.date_str }}</time>
-        <span class="byline author vcard">
-          by <span class="fn">{{ author }}</span>
-        </span>
-        {% if post.tags %}
-        <br>
-        <span class="tags">
-          {% for tag in post.tags %}<a class="tag" href="{{ root }}/index.html#tag={{ tag }}">{{ tag }}</a>{% if not loop.last %} {% endif %}{% endfor %}
-        </span>
-        {% endif %}
-      </p>
+<main class="wrap">
+  <article class="post">
+    <header class="top">
+      <canvas data-post="{{ post.title | striptags | e }}" aria-hidden="true"></canvas>
+      <div class="say">
+        <h1>{{ post.title }}</h1>
+        <p>
+          <time datetime="{{ post.date.isoformat() }}">{{ post.date.strftime('%B') }} {{ post.date.day }}, {{ post.date.year }}</time>
+          {% for tag in post.tags %}<a href="{{ blog }}#tag={{ tag | lower | urlencode }}">{{ tag }}</a>
+          {% endfor %}
+        </p>
+      </div>
     </header>
-    <div class="entry-content" style="view-transition-name: article-body">
+    <div class="entry-content">
       {{ post.content }}
-    </div>
+    {% if post.tail is not defined %}</div>{% endif %}{# a framed page brings its own #}
     {% if post.bibtex %}
     <footer class="post-closing">
       <div class="post-closing-label">Questions &amp; citation</div>
@@ -150,218 +147,38 @@
     </script>
     {% endif %}
   </article>
-
-  <!--
-  <section>
-    <h1 class="comments">Comments</h1>
-    <div id="disqus_thread" aria-live="polite">
-      <noscript>Please enable JavaScript to view the <a href="http://disqus.com/?ref_noscript">comments powered by Disqus.</a></noscript>
-    </div>
-  </section>
-  -->
-</div>
+</main>
 
 {% elif page_type == "archive" %}
-
-<div>
-  <article role="article">
-    <header>
-      <h1 class="entry-title">Articles</h1>
-    </header>
-
-    <div id="blog-archives">
-      {% for post in posts %}
-        {% set year = post.date.strftime('%Y') %}
-        {% if loop.first or year != posts[loop.index0 - 1].date.strftime('%Y') %}
-          <h2>{{ year }}</h2>
-        {% endif %}
-        <article data-tags="{{ post.tags|join(',') }}">
-          <h1 style="view-transition-name: title-{{ post.slug }}"><a href="{% if post.external_url %}{{ post.external_url }}{% else %}{{ root }}/{{ post.url }}{% endif %}">{{ post.title }}</a></h1>
-          <time datetime="{{ post.date.isoformat() }}" pubdate>
-            <span class="month">{{ post.date.strftime('%b') }}</span>
-            <span class="day">{{ post.date.strftime('%d') }}</span>
-            <span class="year">{{ year }}</span>
-          </time>
-          <footer>
-            <span class="tags">
-              {% for tag in post.tags %}<a class="tag" href="#" onclick="filterByTag('{{ tag }}'); return false;">{{ tag }}</a>
-              {% endfor %}
-            </span>
-          </footer>
-        </article>
-      {% endfor %}
-    </div>
-  </article>
-</div>
-
+<main id="rooms">
+<section id="blog"><div class="wrap">
+  <div class="head">
+    <canvas data-act="write" aria-hidden="true"></canvas>
+    {% if heading is defined %}<h3>{{ heading }}</h3>{% else %}<div><h2><span>Blog</span><canvas data-act="title" data-text="BlOg" aria-hidden="true"></canvas></h2></div>{% endif %}
+    <div class="sift"><button type="button" id="bytag" aria-expanded="false" aria-controls="tags"><canvas data-act="tagger" data-size="44x46" aria-hidden="true"></canvas><span>Tags</span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="clear" aria-label="Show all" hidden>&times;</button></div>
+  </div>
+  <div class="chips" id="tags" hidden role="group" aria-label="Tag"><canvas data-act="washline" data-size="fit" aria-hidden="true"></canvas></div>
+  <p id="shownp" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+  <ul class="items" id="postlist">
+    {% for post in posts %}
+    {% if loop.first or post.date.year != posts[loop.index0 - 1].date.year %}<li class="yr">{{ post.date.year }}</li>{% endif %}
+    <li data-g="{{ post.tags | join(' ') | lower | e }}"><canvas data-post="{{ post.title | striptags | e }}" aria-hidden="true"></canvas><div><a class="t" href="{% if post.external_url and post.draft %}{{ post.external_url }}{% else %}{{ root }}/{{ post.url }}{% endif %}">{{ post.title }}</a><p><i>{{ post.date.strftime('%B') }} {{ post.date.day }}, {{ post.date.year }}</i></p></div></li>
+    {% endfor %}
+  </ul>
+</div></section>
+</main>
 {% endif %}
 
-      {% if page_type == "archive" %}
-      <aside class="sidebar">
-        <section>
-          <h1>Tags</h1>
-          {% for tag in all_tags %}<a class="tag" href="#" onclick="filterByTag('{{ tag }}'); return false;">{{ tag }}</a>{% if not loop.last %} {% endif %}{% endfor %}
-        </section>
-      </aside>
-      {% endif %}
-    </div>
-  </div>
-  <footer role="contentinfo"></footer>
-  <!--
-  {% if page_type == "article" %}
-  <script type="text/javascript">
-    var disqus_shortname = 'graduatedescent';
-    var disqus_identifier = 'https://timvieira.github.io/blog/{{ post.url }}';
-    var disqus_url = 'https://timvieira.github.io/blog/{{ post.url }}';
-    var disqus_title = '{{ post.title }}';
-    (function() {
-      var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
-      dsq.src = "//" + disqus_shortname + '.disqus.com/embed.js';
-      (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
-    })();
-  </script>
-  {% endif %}
-  -->
-  {% if page_type == "archive" %}
-  <script>
-    window._activeTags = new Set();
-
-    function filterByTag(tag) {
-      var tags = window._activeTags;
-      if (tags.has(tag)) {
-        tags.delete(tag);
-      } else {
-        tags.add(tag);
-      }
-
-      // Step 1: Update tag highlights immediately
-      var noFilter = tags.size === 0;
-      document.querySelectorAll('.tag').forEach(function(el) {
-        el.classList.toggle('active', tags.has(el.textContent.trim()));
-      });
-
-      // Step 2: After tags visually update, start fading articles
-      setTimeout(function() {
-        var archives = document.getElementById('blog-archives');
-        var articles = archives.querySelectorAll('article');
-        var headers = archives.querySelectorAll('h2');
-
-        // Determine which articles match
-        var toHide = [];
-        var toShow = [];
-        articles.forEach(function(a) {
-          var aTags = a.getAttribute('data-tags').split(',');
-          var match = noFilter || Array.from(tags).every(function(t) { return aTags.indexOf(t) >= 0; });
-          if (!match && !a.classList.contains('hidden')) {
-            toHide.push(a);
-          } else if (match && a.classList.contains('hidden')) {
-            toShow.push(a);
-          }
-        });
-
-        // Fade out items that should hide
-        toHide.forEach(function(a) { a.classList.add('fading'); });
-
-        // After fade completes, collapse hidden and reveal new ones
-        setTimeout(function() {
-          toHide.forEach(function(a) {
-            a.classList.add('hidden');
-            a.classList.remove('fading');
-          });
-
-          // Show items that should appear (start faded, then fade in)
-          toShow.forEach(function(a) {
-            a.classList.add('fading');
-            a.classList.remove('hidden');
-          });
-          // Force reflow before removing fading class
-          if (toShow.length) archives.offsetHeight;
-          requestAnimationFrame(function() {
-            toShow.forEach(function(a) { a.classList.remove('fading'); });
-          });
-
-          // Update year headers
-          headers.forEach(function(h) {
-            var next = h.nextElementSibling;
-            var hasVisible = false;
-            while (next && next.tagName !== 'H2') {
-              if (next.tagName === 'ARTICLE' && !next.classList.contains('hidden')) hasVisible = true;
-              next = next.nextElementSibling;
-            }
-            h.classList.toggle('hidden', !hasVisible);
-          });
-
-          // Disable tags that would yield no results if added
-          var availableTags = new Set();
-          articles.forEach(function(a) {
-            if (!a.classList.contains('hidden')) {
-              a.getAttribute('data-tags').split(',').forEach(function(t) { availableTags.add(t); });
-            }
-          });
-          if (noFilter) {
-            document.querySelectorAll('.tag').forEach(function(el) { el.classList.remove('disabled'); });
-          } else {
-            tags.forEach(function(t) { availableTags.add(t); });
-            document.querySelectorAll('.tag').forEach(function(el) {
-              el.classList.toggle('disabled', !availableTags.has(el.textContent.trim()));
-            });
-          }
-        }, 250);
-
-        // Update URL hash
-        if (tags.size > 0) {
-          history.replaceState(null, '', '#tags=' + Array.from(tags).map(encodeURIComponent).join(','));
-        } else {
-          history.replaceState(null, '', location.pathname);
-        }
-      }, 150);
-    }
-
-    // Apply filter from URL hash on load (no animation)
-    (function() {
-      var m = location.hash.match(/tags?=([^&]+)/);
-      if (m) {
-        m[1].split(',').forEach(function(t) { window._activeTags.add(decodeURIComponent(t)); });
-        var tags = window._activeTags;
-        var archives = document.getElementById('blog-archives');
-        var articles = archives.querySelectorAll('article');
-        var headers = archives.querySelectorAll('h2');
-        document.querySelectorAll('.tag').forEach(function(el) {
-          el.classList.toggle('active', tags.has(el.textContent.trim()));
-        });
-        articles.forEach(function(a) {
-          var aTags = a.getAttribute('data-tags').split(',');
-          var match = Array.from(tags).every(function(t) { return aTags.indexOf(t) >= 0; });
-          if (!match) a.classList.add('hidden');
-        });
-        headers.forEach(function(h) {
-          var next = h.nextElementSibling;
-          var hasVisible = false;
-          while (next && next.tagName !== 'H2') {
-            if (next.tagName === 'ARTICLE' && !next.classList.contains('hidden')) hasVisible = true;
-            next = next.nextElementSibling;
-          }
-          if (!hasVisible) h.classList.add('hidden');
-        });
-        var availableTags = new Set();
-        articles.forEach(function(a) {
-          if (!a.classList.contains('hidden')) {
-            a.getAttribute('data-tags').split(',').forEach(function(t) { availableTags.add(t); });
-          }
-        });
-        tags.forEach(function(t) { availableTags.add(t); });
-        document.querySelectorAll('.tag').forEach(function(el) {
-          el.classList.toggle('disabled', !availableTags.has(el.textContent.trim()));
-        });
-      }
-    })();
-  </script>
-  {% endif %}
-{% if post and post.symbol_defs %}
+<footer><button type="button" class="poke parade" style="margin:0" aria-label="Make the crowd jump"><canvas data-act="parade" data-size="autox120"></canvas></button></footer>
+</div>
+<noscript><style>canvas,.sift,.chips,footer{display:none!important}h2 span{position:static!important;width:auto!important;height:auto!important;clip-path:none!important;font:900 34px/1.1 Jost,Futura,sans-serif}</style></noscript>
+<script src="/critters/critters.js"></script>
+{% if post is defined and post.tail is defined %}{{ post.tail }}{% else %}
+{% if post is defined and post.symbol_defs %}
 <script type="application/json" id="symbol-defs">{{ post.symbol_defs }}</script>
 <script defer src="{{ symbols_js_url | default(root ~ '/js/symbols.js') }}"></script>
 {% endif %}
-{% if post and post.verified_snippets %}
+{% if post is defined and post.verified_snippets %}
 <script type="application/json" id="verified-snippets">{{ post.verified_snippets }}</script>
 <script defer src="{{ verified_js_url | default(root ~ '/js/verified.js') }}"></script>
 {% endif %}
@@ -373,5 +190,6 @@ document.querySelectorAll('.sidenote-number').forEach(function(el) {
   });
 });
 </script>
+{% endif %}
 </body>
 </html>
