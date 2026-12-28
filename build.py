@@ -767,6 +767,8 @@ def process_post(filepath):
                                   ensure_ascii=False).replace("</", "<\\/") if symbols else "",
         "verified_snippets": json.dumps(snippets, ensure_ascii=False).replace("</", "<\\/") if snippets else "",
         "external_url": meta.get("external_url", ""),
+        "image": meta.get("image", ""),
+        "summary": _summary(content),
         # Closing "cite this post" block; off for satellites and with `cite: false`
         "bibtex": (
             _bibtex_entry(meta.get("title", slug), date.year, f"{FEED_URL}/{url}", meta.get("bibtex_key"))
@@ -774,6 +776,43 @@ def process_post(filepath):
             else ""
         ),
     }
+
+
+PREVIEWS = "https://timvieira.github.io/critters"   # link previews, drawn in the homepage repo (critters/previews.py)
+_drawn = None
+
+
+def link_preview(post):
+    """The picture shown when the post is shared: its own (`image:` in the header, a full URL), else its
+    critter beside its title, else (a post whose critter is not drawn yet) the homepage's."""
+    global _drawn
+    if post["image"]:
+        return post["image"]
+    if _drawn is None:
+        try:
+            with urllib.request.urlopen(f"{PREVIEWS}/previews/index.json", timeout=20) as f:
+                _drawn = set(json.load(f))
+        except (OSError, ValueError) as e:
+            print(f"  No list of link previews ({e!r}); assuming every post has one", file=sys.stderr)
+            _drawn = False
+    return f"{PREVIEWS}/previews/{post['slug']}.png" if _drawn is False or post["slug"] in _drawn else f"{PREVIEWS}/preview.png"
+
+
+def _summary(html):
+    """The opening sentences of a post, for link previews. Empty if it opens with math, since later
+    paragraphs make little sense by themselves."""
+    import html as htmllib
+    html = re.sub(r"<(style|script|details|div class=\"theorem\").*?</\1>|<span class=\"margin-note.*?</span>", " ", html, flags=re.DOTALL)
+    for p in re.findall(r"<p>(.*?)</p>", html, re.DOTALL)[:1]:
+        text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", p))).strip()
+        out = ""
+        for sentence in re.findall(r".+?[.!?][\"\u201d)]*(?=\s|$)", text):
+            if "$" in sentence or len(out) + len(sentence) > 200:
+                break
+            out += sentence
+        if len(out) >= 50:
+            return out.strip()
+    return ""
 
 
 def frame_satellite(post):
@@ -891,6 +930,7 @@ def build():
         html = template.render(
             page_type="article",
             post=post,
+            preview=link_preview(post),
             posts=published,
             site_name=SITE_NAME,
             root=root,
@@ -929,6 +969,7 @@ def build():
         html = template.render(
             page_type="article",
             post=post,
+            preview=link_preview(post),
             posts=published,
             site_name=SITE_NAME,
             root=".",
