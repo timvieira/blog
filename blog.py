@@ -26,6 +26,7 @@ from pathlib import Path
 BLOG_DIR = Path(__file__).resolve().parent
 BLOG_CONTENT_DIR = BLOG_DIR / "content"
 BLOG_CSS_URL = "/blog/css/blog.css"
+HOMEPAGE_DIR = BLOG_DIR.parent / "timvieira.github.com"   # if checked out next to the blog, previews use its critters/
 
 SATELLITE_TEMPLATE_VARS = {"css_url": BLOG_CSS_URL, "verified_js_url": "/blog/js/verified.js",
                            "symbols_js_url": "/blog/js/symbols.js",
@@ -86,7 +87,8 @@ def do_build(config):
 
 
 def serve(directory, port=8000):
-    """Serve a directory over HTTP, proxying /blog/* to the blog's content.
+    """Serve a directory over HTTP, proxying /blog/* to the blog's content, and /critters/* (the
+    look: bar, styles, critters) to the homepage repo next to the blog's, or else the live site.
 
     Auto-increments port if the requested one is busy.
     Blocks forever (Ctrl-C to stop).
@@ -100,7 +102,17 @@ def serve(directory, port=8000):
         def translate_path(self, path):
             if path.startswith("/blog/"):
                 return str(BLOG_CONTENT_DIR / path[len("/blog/"):])
+            if path.startswith("/critters/"):
+                return str(HOMEPAGE_DIR / path.split("?")[0].lstrip("/"))
             return super().translate_path(path)
+
+        def do_GET(self):
+            if self.path.startswith("/critters/") and not Path(self.translate_path(self.path)).exists():
+                self.send_response(302)
+                self.send_header("Location", "https://timvieira.github.io" + self.path)
+                self.end_headers()
+                return
+            super().do_GET()
 
         def log_message(self, fmt, *args):
             pass

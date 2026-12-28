@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import sys
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin
@@ -775,6 +776,47 @@ def process_post(filepath):
     }
 
 
+def frame_satellite(post):
+    """The parts of the live page of a post with a site of its own (external_url), for template.html.
+
+    Lets such a post appear at its address on the blog in the blog's look; its figures, data and scripts
+    still load from its own site. Returns None (the caller then leaves a redirect) if the page cannot be
+    read, or if it already has the look because it was built with the current template.
+    """
+    site = "https://timvieira.github.io"
+    url = post["external_url"].rstrip("/")
+    if not url.startswith(site + "/"):
+        return None
+    home = url[len(site):]
+    try:
+        with urllib.request.urlopen(f"{os.environ.get('SITE_URL', site)}{home}/", timeout=30) as f:
+            raw = f.read().decode("utf-8")
+        if 'id="doors"' in raw:
+            return None
+        # Relative addresses, in the markup and in the page's scripts, become absolute
+        raw = re.sub(r'\b(href|src)="(?!https?:|/|#|data:|mailto:|javascript:|\$)(?:\./)?([^"]*)"', rf'\1="{home}/\2"', raw)
+        files = r"""(['"`])(?!https?:|/|three/)(?:\./)?(?=[\w./-]+\.(?:js|json|bin|glb|png|csv)\b)"""
+        raw = re.sub(r"<script(?![^>]*\bsrc=)[^>]*>.*?</script>", lambda m: re.sub(files, rf"\1{home}/", m[0]), raw, flags=re.S)
+        head = re.search(r"<head>(.*?)</head>", raw, re.S)[1]
+        attrs, body = re.search(r"<body([^>]*)>(.*)</body>", raw, re.S).groups()
+        # Its scripts, link previews and styles; the styles go in a layer below the blog's look
+        keep = re.findall(r'<meta (?:property|name)="(?:og|twitter|description)[^>]*>|<script\b.*?</script>|<style>.*?</style>', head, re.S)
+        keep = [re.sub(r"<style>(.*)</style>", lambda m: f"<style>@layer post{{{m[1]}}}</style>", k, flags=re.S) for k in keep]
+        start = re.search(r'<div class="entry-content"[^>]*>', body)
+        end = body.rindex("</article>")
+        tail = re.sub(r"<!--.*?-->", "", body[end + len("</article>"):], flags=re.S)
+        return {
+            "head": "\n".join(keep),
+            "body_attrs": attrs,
+            # the article's own closing </div>, and what follows it, are part of this
+            "content": body[:body.index('<header role="banner"')] + body[start.end():end].rstrip(),
+            "tail": re.sub(r"^(?:\s|</div>)+", "", tail),
+        }
+    except (OSError, ValueError, TypeError) as e:
+        print(f"  Leaving a link to {url} ({e!r})", file=sys.stderr)
+        return None
+
+
 def build():
     # Load template
     env = jinja2.Environment(
@@ -823,10 +865,13 @@ def build():
                 seen_tags[tag] = True
     all_tags = list(seen_tags.keys())
 
-    # Render all posts (including drafts); an external-link post gets only a redirect at its
-    # slug, so links to it from before it moved to its own site still work
+    # Render all posts (including drafts). A post with a site of its own is framed at its slug
+    # (see frame_satellite); if that is not possible, or it is a draft, there is a redirect to its site.
     for post in posts:
-        if post["external_url"]:
+        framed = frame_satellite(post) if post["external_url"] and not post["draft"] else None
+        if framed:
+            post = {**post, **framed, "bibtex": ""}
+        elif post["external_url"]:
             post_dir = OUTPUT_DIR / post["url"]
             post_dir.mkdir(parents=True, exist_ok=True)
             target = post["external_url"]
@@ -912,6 +957,7 @@ def build():
         html = template.render(
             page_type="archive",
             posts=drafts,
+            heading="Drafts",
             site_name=SITE_NAME,
             root="..",
             author=AUTHOR,
