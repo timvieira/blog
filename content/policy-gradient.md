@@ -48,7 +48,6 @@ $$
 \end{eqnarray*}
 $$
 
-<br/>
 We use the identity $\nabla f = f\, \nabla \log f$, assuming $f > 0$.
 
 To use this estimator, we only need two things (1) the ability to sample
@@ -138,7 +137,6 @@ To make this explicit, let's consider the importance weight, $p/q$.
        {\prod_{t=0}^T q(a_t|s_t)}
 \end{eqnarray}
 
-<br/>
 Common terms cancel! This implies that we don't need to compute them.
 
 Those component cancel in $\nabla_{\!\theta} \log p_{\theta}(x)$ because terms

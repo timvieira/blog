@@ -25,7 +25,7 @@ $$
 J(\theta) = \underset{p_\theta}{\mathbb{E}} \left[ r(x) \right] = \sum_{x \in \mathcal{X}} p_\theta(x) r(x).
 $$
 
-<br/> But! We only have a *fixed* sample of size $m$ from a data collection
+But! We only have a *fixed* sample of size $m$ from a data collection
 policy $q$, $\{ (r^{(j)}, x^{(j)} ) \}_{j=1}^m \overset{\text{i.i.d.}} \sim q.$
 
 * Although, it's not *necessarily* the case, you can think of $q = p_{\theta'}$
@@ -91,7 +91,7 @@ J(\theta)
 \quad \text{ where } w^{(j)}_{\theta} = \frac{p_{\theta}(x^{(j)}) }{ q(x^{(j)}) }.
 $$
 
-<br/> This estimator is remarkable: it uses importance sampling as a function
+This estimator is remarkable: it uses importance sampling as a function
 approximator! We have an *unbiased* estimate of $J(\theta)$ for any value of
 $\theta$ that we like. *The catch* is that we have to pick $\theta$ a priori,
 i.e., with no knowledge of the sample.

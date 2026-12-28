@@ -67,10 +67,14 @@ canvas.kl-canvas {
     border-radius: 4px;
     cursor: default;
 }
+/* A label stays on the same line as what it is for */
+.kl-pair { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.kl-sliders .kl-pair { flex: 1 1 240px; }
 .kl-sliders {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 6px 16px;
     margin-top: 4px;
     font-size: 13px;
 }
@@ -81,21 +85,21 @@ canvas.kl-canvas {
 </style>
 
 <div class="kl-controls">
-    <label>Target modes</label>
+    <span class="kl-pair"><label>Target modes</label>
     <button id="kl-add-mode">+</button>
-    <button id="kl-remove-mode">−</button>
-    <label>Fit q:</label>
+    <button id="kl-remove-mode">−</button></span>
+    <span class="kl-pair"><label for="kl-family">Fit q:</label>
     <select id="kl-family">
         <option value="gaussian">Gaussian(μ, σ²)</option>
         <option value="fixedvar">Gaussian(μ, fixed σ²)</option>
     </select>
-    <button id="kl-reset">Reset</button>
+    <button id="kl-reset">Reset</button></span>
 </div>
 <div class="kl-sliders">
-    <label>Speed:</label>
-    <input type="range" id="kl-speed" min="1" max="20" value="2">
-    <label>Learning rate:</label>
-    <input type="range" id="kl-lr" min="0" max="100" value="50">
+    <span class="kl-pair"><label for="kl-speed">Speed:</label>
+    <input type="range" id="kl-speed" min="1" max="20" value="2"></span>
+    <span class="kl-pair"><label for="kl-lr">Learning rate:</label>
+    <input type="range" id="kl-lr" min="0" max="100" value="50"></span>
 </div>
 
 <div class="kl-panel-label">KL(p || q) &mdash; inclusive / mean-seeking</div>

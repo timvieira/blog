@@ -28,7 +28,6 @@ finite-difference (FD) approximation to the gradient:
 $$
 \boldsymbol{d}^\top\! \nabla f(\boldsymbol{x}) \approx \frac{1}{2 \varepsilon}(f(\boldsymbol{x} + \varepsilon \cdot \boldsymbol{d}) - f(\boldsymbol{x} - \varepsilon \cdot \boldsymbol{d}))
 $$
-<br/>
 where $\boldsymbol{d} \in \mathbb{R}^n$ is an arbitrary "direction" in parameter
 space. We will look at many directions when we test. Generally, people take the
 $n$ elementary vectors as the directions, but random directions are just as good

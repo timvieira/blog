@@ -47,8 +47,6 @@ n/k^2 &=& 1 \\
     k &=& \sqrt{n}
 \end{eqnarray}
 $$
-<br/>
-
 Since it's safe to assume that $n,k \ge 1$ and $\frac{\partial^2}{\partial k\,
 \partial k} = 2 n / k^3 > 0$ this is indeed a minimum. It's also global minimum
 because $k+n/k$ is convex in $k$ when $n,k > 0$.
@@ -59,7 +57,7 @@ That's nuts! We get away with *sublinear* space $\mathcal{O}(\sqrt{n})$ and we
 only blow up our runtime by a factor of 2. Also, I really love the "introduce a
 parameter then optimize it out" trick.
 
-<details markdown="1">
+<details class="derivation" markdown="1">
 <summary>Code</summary>
 
 ```python
@@ -113,7 +111,7 @@ mergesort, we know that it flattens to $\mathcal{O}(n \log n)$ time. Also, just
 like in the case of sorting, the branching factor doesn't matter so we're happy
 with or initial assumption that $k=2$.
 
-<details markdown="1">
+<details class="derivation" markdown="1">
 <summary>Code</summary>
 
 ```python

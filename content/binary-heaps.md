@@ -46,7 +46,7 @@ $$
 z = (((((((w_1 \oplus w_2) \oplus w_3) \oplus w_4) \oplus w_5) \oplus w_6) \oplus w_7) \oplus w_8).
 $$
 
-<br/> Heap structure: Here the parentheses form a balanced tree, which looks
+Heap structure: Here the parentheses form a balanced tree, which looks
 much more like a recursive implementation that computes the left and right
 halves and $\oplus$s the results (divide-and-conquer style),
 
@@ -54,7 +54,6 @@ $$
 z = (((w_1 \oplus w_2) \oplus (w_3 \oplus w_4)) \oplus ((w_5 \oplus w_6) \oplus (w_7 \oplus w_8))).
 $$
 
-<br/>
 The benefit of the heap structure is that there are $\mathcal{O}(\log n)$
 intermediate quantities that depend on any input, whereas the linear structure
 has $\mathcal{O}(n)$. The intermediate quantities correspond to the values of each of the

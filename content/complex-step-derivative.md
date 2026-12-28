@@ -9,7 +9,7 @@ $$
 f'(x) \approx \frac{1}{\varepsilon} \text{Im}\Big[ f(x + i \cdot \varepsilon) \Big]
 $$
 
-<br/>Recall, the centered-difference approximation is a fairly accurate method for
+Recall, the centered-difference approximation is a fairly accurate method for
 approximating derivatives of a univariate function $f$, which only requires two
 function evaluations. A similar derivation, based on the Taylor series expansion
 with a complex perturbation, gives us a similarly-accurate approximation with a
@@ -31,28 +31,28 @@ f(x + i \cdot \varepsilon) =
 + \cdots
 $$
 
-<br/>Take the imaginary part of both sides and solve for $f'(x)$. Note: the $f$ and
+Take the imaginary part of both sides and solve for $f'(x)$. Note: the $f$ and
 $f''$ term disappear because $i^0$ and $i^2$ are real-valued.
 
 $$
 f'(x) = \frac{1}{\varepsilon} \text{Im}\Big[ f(x + i \cdot \varepsilon) \Big] + \frac{\varepsilon^2}{3!} f'''(x) + \cdots
 $$
 
-<br/>As usual, using a small $\varepsilon$ let's us throw out higher-order
+As usual, using a small $\varepsilon$ let's us throw out higher-order
 terms. And, we arrive at the following approximation:
 
 $$
 f'(x) \approx \frac{1}{\varepsilon} \text{Im}\Big[ f(x + i \cdot \varepsilon) \Big]
 $$
 
-<br/>If instead, we take the real part and solve for $f(x)$, we get an approximation
+If instead, we take the real part and solve for $f(x)$, we get an approximation
 to the function's value at $x$:
 
 $$
 f(x) \approx \text{Re}\Big[ f(x + i \cdot \varepsilon) \Big]
 $$
 
-<br/>In other words, a single (complex) function evaluations computes both the
+In other words, a single (complex) function evaluations computes both the
 function's value and the derivative.
 
 **Code**:

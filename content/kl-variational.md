@@ -33,13 +33,10 @@ sure it's intentional).
 
 ## Inclusive vs. Exclusive Divergence
 
-<div style="background-color: #f2f2f2; padding: 10px;">
-
-<img src="http://timvieira.github.io/blog/images/KL-inclusive-exclusive.png" />
-Figure by <a href="http://www.johnwinn.org/">John Winn</a>.
-</div>
-<br/>
-
+<figure>
+<img src="http://timvieira.github.io/blog/images/KL-inclusive-exclusive.png" alt="Fitting a single bump Q to a two-bump P: minimizing KL(Q||P) covers one bump, minimizing KL(P||Q) spreads over both" />
+<figcaption>Figure by <a href="http://www.johnwinn.org/">John Winn</a>.</figcaption>
+</figure>
 For an interactive version of this diagram where you can drag the modes around
 and watch both directions optimize in real time, see the
 [interactive KL divergence fitting](/blog/interactive-kl-divergence-fitting/)
