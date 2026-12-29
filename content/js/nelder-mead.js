@@ -291,7 +291,7 @@ canvas.addEventListener('keydown', e => { const d = { ArrowLeft: [-.12, 0], Arro
 
 F.smooth.start = [[1.06, -2.97], [-.64, -2.29], [-.07, -3.94]];
 terrain(); setRun(simulate(F.smooth.start)); if (calm) u = 1; new ResizeObserver(fit).observe(stage);
-let resume = !calm; new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; if (visible) { if (resume) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: .35 }).observe(stage);
+let resume = !calm; new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
 label_();
 if (location.hash === '#nm-debug') Object.assign(NelderMeadFigure, { goto: (a, b) => { playing = stepping = false; at = a; u = b; for (let i = 0; i < 200; i++) aim(pose(), .05); label_(); wake(); }, cam, info: () => ({ frames: frames.length, its: run.its.map(i => i.take ? i.take.a : 'shrink'), n: run.n, V: run.V }) });
 })();

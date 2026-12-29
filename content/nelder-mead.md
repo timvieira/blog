@@ -23,9 +23,10 @@ There are many ways to optimize a function! The gradient just happens to have a
 shortcut for finding *the direction of steepest descent* in Euclidean space.
 
 **What is a descent direction anyway?** For minimizing a function $f:
-\mathbb{R}^d \mapsto \mathbb{R}$, a descent direction for $f$ is a
-$(d+1)$-dimensional hyperplane. The gradient gives a unique hyperplane that is
-tangent to the surface of $f$ at the point $x$; the $(d+1)^{\text{th}}$
+\mathbb{R}^d \mapsto \mathbb{R}$, a descent direction for $f$ at
+a point $x$ is a vector in $\mathbb{R}^d$ along which $f$ initially decreases. The
+gradient gives us one via the unique $d$-dimensional hyperplane in
+$\mathbb{R}^{d+1}$ that is tangent to the surface of $f$ at $x$; the $(d+1)^{\text{th}}$
 coordinate comes from the value $f(x)$&mdash;think of it like a first-order
 Taylor approximation to $f$ at $x$. (For an in-depth discussion on notions of
 *steepest* descent, check out
@@ -59,7 +60,7 @@ that point</span>, which will often make it the new best point. We can now repea
 process: pick the worst point, reflect it through the center of mass, etc.
 
 <figure id="nelder-mead">
-<img src="/blog/images/Nelder-Mead_Himmelblau.gif" alt="Nelder-Mead animation (source: Wikipedia page for Nelder-Mead)">
+<img src="/blog/images/Nelder-Mead_Himmelblau.gif" alt="Nelder-Mead animation"><br><em>(animation source: Wikipedia page for Nelder-Mead)</em>
 <script defer src="/blog/js/nelder-mead.js"></script>
 </figure>
 
@@ -74,8 +75,10 @@ process: pick the worst point, reflect it through the center of mass, etc.
    [heap](https://en.wikipedia.org/wiki/Heap_(data_structure)).
 
  - This NM direction is not the steepest descent direction&mdash;like the
-   gradient&mdash;but it does give a reasonable descent direction to
-   follow. Often, the NM direction is more useful than the gradient direction
+   gradient&mdash;but it often gives a reasonable descent direction to
+   follow. There are no guarantees, though: NM can converge to a nonstationary
+   point, even when $f$ is strictly convex
+   ([McKinnon, 1998](https://doi.org/10.1137/S1052623496303482)). Often, the NM direction is more useful than the gradient direction
    because it is not based on an infinitesimal ball around the current point
    like the gradient. NM often "works" on noisy and nonsmooth functions where
    gradients do not exist.
