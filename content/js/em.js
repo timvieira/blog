@@ -97,14 +97,14 @@ if (location.hash === '#em-debug') Object.assign(EMFigure, { goto: (m, a, b) => 
 // model: a choice at every fork. Those who reach a right answer are kept, and the choices are refitted to them, part of the way or all of it.
 (() => {
 const root = document.getElementById('star-figure'); if (!root || !window.EMFigure) return;
-const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', ROAD = '#d9c69c';
+const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', ROAD = '#dccaa2', ROAD2 = '#c2aa76';
 document.head.append(Object.assign(document.createElement('style'), { textContent: `
 #star-figure{margin:2em 0 2.2em;clear:both}.star-stage{height:370px}.star-p{position:absolute;left:0;top:10px;font-size:15px;line-height:1.2;pointer-events:none}.star-p b{display:block;font:900 34px/1 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
 [data-star]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-star].on{background-size:100% 42%}
 @media(max-width:735px){.star-stage{height:340px}}` }));
 root.innerHTML = String.raw`
 <div class="em-stage star-stage"><canvas role="img" aria-label="Critters walk from a question along branching paths to four doors, two of which are right answers. Those at a wrong door drop out. The paths of the others get wider, and in the next round more critters find a right door."></canvas><div class="star-p"><b></b>chance of a right answer</div></div>
-<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The wider a path, the more likely the model is to take it.</span><span data-k="e">E step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M step: refit the model to the ones we kept, part of the way.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
+<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The more fibers a path has, the more likely the model is to take it.</span><span data-k="e">E step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M step: refit the model, part of the way. The ones we kept add fibers along their paths, and some old fibers drop out.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New model</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), pct = root.querySelector('.star-p b');
 
@@ -120,7 +120,7 @@ EMFigure.star = { model, success, simulate, fit, rng };
 // ---------- playing ----------
 let th0, seed, run, at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '', w = 0, h = 0;
 const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', round = () => run[clamp((at + 1 >> 1) - 1, 0, run.length - 1)], final = () => run.length ? run[run.length - 1].next : th0;
-const dur = () => at === 0 ? 1.6 : at === end() ? 1 : (at % 2 ? 4.2 : 1.5) / (stepping || at < 5 ? 1 : 1.7);
+const dur = () => at === 0 ? 1.6 : at === end() ? 1 : (at % 2 ? 4.2 : 2.3) / (stepping || at < 5 ? 1 : 1.7);
 const restart = () => { run = simulate(th0, STEP, seed + 5); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; th0 = model(rng(s)); restart(); };
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-star]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
 function tell() { const ph = phase(), k = ph === 'm' ? (round().kept.length ? 'm' : 'none') : ph === 'done' && success(final()) < .9 ? 'stop' : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.star === ph)); }
@@ -136,18 +136,30 @@ btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
 // ---------- drawing ----------
 const node = (l, i) => [mix(30, w - 82, l / 3), l ? mix(l === 3 ? 58 : 84, h - (l === 3 ? 22 : 48), i / (SIZES[l] - 1)) : h * .56];
 const bend = (a, b, t) => { const s = 1 - t, m = (a[0] + b[0]) / 2; return [s * s * s * a[0] + 3 * s * s * t * m + 3 * s * t * t * m + t * t * t * b[0], (s * s * s + 3 * s * s * t) * a[1] + (3 * s * t * t + t * t * t) * b[1]]; };
-const road = (a, b, wd, col) => { const m = (a[0] + b[0]) / 2; c.beginPath(); c.moveTo(...a); c.bezierCurveTo(m, a[1], m, b[1], ...b); c.lineWidth = wd; c.strokeStyle = col; c.lineCap = 'round'; c.stroke(); };
+// The model as cables: a path has as many fibers as it is likely, so what comes into a fork goes out again. Edges are stacked at both ends.
+const FIBERS = 26;
+function wire(th) { const V = reach(th), U = clamp(h * .115, 34, 44), E = {}, at = (l, i) => node(l, i)[1] - V[l][i] * U / 2, into = SIZES.map(n => Array(n).fill(0));
+  th.forEach((T, l) => T.forEach((p, i) => { let out = 0; p.forEach((x, j) => { const m = V[l][i] * x; E[[l, i, j]] = { m, a: [node(l, i)[0], at(l, i) + (out + m / 2) * U], b: [node(l + 1, j)[0], at(l + 1, j) + (into[l + 1][j] + m / 2) * U] }; out += m; into[l + 1][j] += m; }); })); return { V, U, E }; }
+function strand(e, off, wd, col, from = 0, to = 1) { if (to <= from) return; c.beginPath(); const n = Math.max(2, Math.ceil(22 * (to - from))); for (let k = 0; k <= n; k++) { const t = mix(from, to, k / n), [x, y] = bend(e.a, e.b, t), q = bend(e.a, e.b, Math.min(1, t + .01)), o = bend(e.a, e.b, Math.max(0, t - .01)), dx = q[0] - o[0], dy = q[1] - o[1], z = Math.hypot(dx, dy) || 1; c[k ? 'lineTo' : 'moveTo'](x - dy / z * off, y + dx / z * off); } c.lineWidth = wd; c.strokeStyle = col; c.stroke(); }
+const blend = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('');
 function paint() {
-  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), q = run.length ? round() : null, go = ph === 'm' ? ease(clamp((u - .35) / .5, 0, 1)) : 0, th = ph === 'start' || !q ? th0 : ph === 'done' ? final() : q.th.map((T, l) => T.map((p, i) => p.map((x, j) => mix(x, q.next[l][i][j], go)))), V = reach(th), S = clamp(w / 46, 12, 15);
+  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), q = run.length ? round() : null, go = ph === 'm' ? ease(clamp((u - .2) / .5, 0, 1)) : 0, dry = ph === 'm' ? clamp((u - .8) / .2, 0, 1) : 0, th = ph === 'start' || !q ? th0 : ph === 'done' ? final() : q.th.map((T, l) => T.map((p, i) => p.map((x, j) => mix(x, q.next[l][i][j], go)))), { V, U, E } = wire(th), S = clamp(w / 46, 12, 15);
   const text = Math.round(100 * success(th)) + '%'; if (pct.textContent !== text) pct.textContent = text;
-  const E = []; th.forEach((T, l) => T.forEach((p, i) => p.forEach((x, j) => E.push([l, i, j, V[l][i] * x])))); E.sort((a, b) => a[3] - b[3]).forEach(([l, i, j, m]) => road(node(l, i), node(l + 1, j), 1 + 24 * m + 5 * Math.sqrt(m), ROAD));
-  if (ph === 'm') q.kept.forEach((k, n) => { for (let l = 0; l < 3; l++) { const o = (n % 5 - 2) * 2.2, a = node(l, k[l]), b = node(l + 1, k[l + 1]); road([a[0], a[1] + o], [b[0], b[1] + o], 1.6, R); } });
-  for (let l = 1; l < 3; l++) for (let i = 0; i < SIZES[l]; i++) { c.fillStyle = K; c.beginPath(); c.arc(...node(l, i), 4.5, 0, 7); c.fill(); }
+  c.lineCap = 'butt'; c.lineJoin = 'round'; const g = U / FIBERS, edges = Object.entries(E).sort((a, b) => a[1].m - b[1].m);
+  const kept = ([key]) => { const [l, i, j] = key.split(',').map(Number); return go > 0 && q.kept.some(k => k[l] === i && k[l + 1] === j); };
+  [...edges.filter(e => !kept(e)), ...edges.filter(kept)].forEach(([key, e]) => { const [l, i, j] = key.split(',').map(Number), n = e.m * FIBERS; let fresh = 0;   // how much of this edge's probability comes from the rationales just kept
+    if (go) { const here = q.kept.filter(k => k[l] === i); if (here.length) fresh = go * STEP * here.filter(k => k[l + 1] === j).length / here.length / th[l][i][j]; }
+    if (n < .6) { strand(e, 0, .9, ROAD2); return; } const old = n * (1 - fresh);
+    for (let k = 0; k < n; k++) { const part = Math.min(1, n - k), off = (k + part / 2 - n / 2) * g, isNew = k + .5 * part > old; strand(e, off, g * part + .15, isNew ? blend(k % 2 ? '#e2443a' : '#b81f16', k % 2 ? ROAD : ROAD2, dry) : k % 2 ? ROAD : ROAD2); } });
+  // each walker pulls a thread; those of the ones we keep are woven in
+  const time = n => (u * 4.2 - n * .13) / 2; if (q && (ph === 'e' || ph === 'm')) q.paths.forEach((k, n) => { const ok = RIGHT.includes(k[3]), t = ph === 'm' ? 1 : time(n); if (t <= 0 || (ph === 'm' && (!ok || go >= 1))) return;
+    const lost = ok ? 0 : clamp((t - 1) / .45, 0, 1), from = 3 * lost, to = 3 * Math.min(1, t); for (let l = 0; l < 3; l++) strand(E[[l, k[l], k[l + 1]]], (n % 3 - 1) * 1.6, 1.3, R, clamp(from - l, 0, 1), clamp(to - l, 0, 1)); });
+  for (let l = 1; l < 3; l++) for (let i = 0; i < SIZES[l]; i++) { const [x, y] = node(l, i), z = V[l][i] * U + 8; c.fillStyle = K; c.fillRect(x - 2.5, y - z / 2, 5, z); }   // cable ties
   for (let i = 0; i < 4; i++) { const [x, y] = node(3, i), dw = 74, dh = 56; c.beginPath(); c.moveTo(x, y + 18); c.lineTo(x, y + 18 - dh + 20); c.arcTo(x, y + 18 - dh, x + 20, y + 18 - dh, 20); c.arcTo(x + dw, y + 18 - dh, x + dw, y + 18, 20); c.lineTo(x + dw, y + 18); c.closePath(); c.fillStyle = RIGHT.includes(i) ? Y : DIM; c.fill(); c.lineWidth = 2.5; c.strokeStyle = K; c.stroke(); }
   { const [x, y] = node(0, 0); c.fillStyle = W; c.strokeStyle = K; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 21, 0, 7); c.fill(); c.stroke(); c.fillStyle = K; c.font = '900 27px Jost, Futura, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', x, y + 1.5); }
   if (!q || ph === 'start' || ph === 'done') return;
-  const home = [0, 0, 0, 0], crowd = q.paths.map((k, n) => { const ok = RIGHT.includes(k[3]), slot = ok ? home[k[3]]++ : 0, t = ph === 'm' ? 9 : (u * 4.2 - n * .13) / 2, o = { f: null, c: [B, R, W][n % 3] }; if (t <= 0) return null;
-    if (t < 1) { const z = t * 3, l = Math.min(2, Math.floor(z)), p = bend(node(l, k[l]), node(l + 1, k[l + 1]), z - l); return [p[0], p[1] + S * .5 + (n % 3 - 1) * 4, { ...o, walk: t * 60, look: [1, 0] }]; }
+  const home = [0, 0, 0, 0], crowd = q.paths.map((k, n) => { const ok = RIGHT.includes(k[3]), slot = ok ? home[k[3]]++ : 0, t = ph === 'm' ? 9 : time(n), o = { f: null, c: [B, R, W][n % 3] }; if (t <= 0) return null;
+    if (t < 1) { const z = t * 3, l = Math.min(2, Math.floor(z)), e = E[[l, k[l], k[l + 1]]], p = bend(e.a, e.b, z - l); return [p[0], p[1] + S * .5 + (n % 3 - 1) * 4, { ...o, walk: t * 60, look: [1, 0] }]; }
     const [x, y] = node(3, k[3]); if (ok) { const s = clamp((t - 1) * 4, 0, 1), tx = x + 11 + slot % 4 * 17.5, ty = y + 16 - Math.floor(slot / 4) * 16.5; return [mix(x, tx, s), mix(y + S * .5, ty, s) - Math.sin(s * Math.PI) * 9, { ...o, glad: true }]; }
     const f = t - 1; if (f > .55 || ph === 'm') return null; return [x - f * 34, y + S * .5 - 110 * f + 900 * f * f, { ...o, look: [0, 1] }]; });
   crowd.filter(Boolean).sort((a, b) => a[1] - b[1]).forEach(([x, y, o]) => critter(c, x, y, S, o));
