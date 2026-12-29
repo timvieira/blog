@@ -172,8 +172,14 @@ $\theta'$, evaluated at $\theta' = \theta$, is exactly $\nabla \mathcal{L}(\thet
 
 ## Example: learning to reason
 
-STaR ([Zelikman et al., 2022](https://arxiv.org/abs/2203.14465)) trains a language model to
-reason using questions with known answers, but no worked solutions.  Here, $X_i$ is a
+How do we train a language model to reason using questions with known answers, but no
+worked solutions?  Here is an idealized version of STaR
+([Zelikman et al., 2022](https://arxiv.org/abs/2203.14465)).[ref]The practical magic: STaR
+starts from a prompt with a few worked examples.  It decodes greedily instead of sampling,
+so it tries each question once.  If that fails, it tries again with the correct answer as a
+hint, which is not a sample from the posterior.  Questions that it still gets wrong are left
+out of that round.  Each round fine-tunes the original model, rather than the latest
+one.[/ref]  In this case, $X_i$ is a
 rationale followed by an answer to question $i$, and $g_i$ checks whether the answer is
 correct.  (Everything is conditioned on the question, which I'll leave implicit.)
 
@@ -192,11 +198,10 @@ $$
 $$
 The numerator is the policy gradient, and the denominator is the probability of answering
 correctly.  So EM maximizes the *log* of the success probability, which puts more weight on
-the hard questions.[ref]STaR takes some shortcuts: it decodes greedily instead of sampling,
-gives the model the answer as a hint when it fails, and drops the questions it never gets
-right.  The connection to EM is spelled out by
-[Singh et al. (2023)](https://arxiv.org/abs/2312.06585), and EM for reinforcement learning
-goes back to [Dayan & Hinton (1997)](https://doi.org/10.1162/neco.1997.9.2.271).[/ref]
+the hard questions.[ref]The connection between this kind of training and EM is
+spelled out by [Singh et al. (2023)](https://arxiv.org/abs/2312.06585), and EM for
+reinforcement learning goes back to
+[Dayan & Hinton (1997)](https://doi.org/10.1162/neco.1997.9.2.271).[/ref]
 
 ## Takeaway
 
