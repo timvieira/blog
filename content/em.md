@@ -9,8 +9,9 @@ $$
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
 $$
 
-The expectation maximization algorithm (EM) is simple, but poorly
-explained in my opinion:
+The expectation maximization algorithm (EM;
+[Dempster et al., 1977](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)) is
+simple, but poorly explained in my opinion:
 
  * Explanations are littered with distracting model-specific details and messy
    variational inference notation that make it hard to see the signal in the
@@ -28,39 +29,39 @@ explained in my opinion:
 EM is an algorithm for maximum-likelihood estimation when we have "incomplete
 observations."  There is an underlying i.i.d. process $\{ X_i \}_{i=1}^n$, which
 we do not get to fully observe.  Instead, for each $i$ we observe only that some
-constraint holds: $g(X_i) = 1$, where $g\colon \mathrm{domain}(X) \to \{0,1\}$
+constraint holds: $g_i(X_i) = 1$, where $g_i\colon \mathrm{domain}(X) \to \{0,1\}$
 is a known function.  The constraint tells us something about $X_i$ without
 pinning it down exactly.
 
 
 Consider the following examples:
 
-1. Complete observation: $g(X_i) = \ind{X_i = x_i}$ where $\ind{\cdot}$ is the
+1. Complete observation: $g_i(X_i) = \ind{X_i = x_i}$ where $\ind{\cdot}$ is the
    indicator function.
 
-2. Incomplete, interval observation: $g(X_i) = \ind{a_i \le X_i < b_i}$ for some
+2. Incomplete, interval observation: $g_i(X_i) = \ind{a_i \le X_i < b_i}$ for some
    constants $a_i < b_i$.  We recover the complete case as $a_i$ approaches $b_i$
    for all $i$.[ref]Interval observations are used in estimation for censored
      observations.[/ref]
 
 3. Incomplete, subset observations: we could observe non-empty subsets,
-   $\mathcal{X}_i$, of $X$'s domain, $\ind{X_i \in \mathcal{X}_i}$.
+   $\mathcal{X}_i$, of $X$'s domain, $g_i(X_i) = \ind{X_i \in \mathcal{X}_i}$.
 
-4. Incomplete, function observation: $g(X_i) = \ind{y_i = f(X_i)}$ for a function $f$ that is not necessarily invertible.
+4. Incomplete, function observation: $g_i(X_i) = \ind{y_i = f(X_i)}$ for a function $f$ that is not necessarily invertible.
 
 
 There are many possible forms of incomplete observation (i.e., families of $g$
 functions), and each brings its own implementation details.  For example, to
 handle intervals we
 can use the cumulative distribution function, $F(\cdot; \theta)$, $p(a_i \le X <
-b_i) = F(b_i; \theta) \cdot (1 - F(a_i; \theta))$.[ref]To support $a_i = b_i$,
+b_i) = F(b_i; \theta) - F(a_i; \theta)$.[ref]To support $a_i = b_i$,
 you swap in the pdf via a piecewise function when $a_i = b_i$ happens to be observed.[/ref]
 
 
 The obvious thing to optimize is the **incomplete log-likelihood**
 $$
-\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log p_\theta( g(X_i) ) = \sum_{i=1}^n
-\log \sum_{x \in \mathcal{X} } p_\theta(x) g(x)
+\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log p_\theta( g_i(X_i) = 1 ) = \sum_{i=1}^n
+\log \sum_{x \in \mathcal{X} } p_\theta(x) g_i(x)
 $$
 
 We can often optimize $\mathcal{L}$ directly with gradient-based methods.
@@ -97,13 +98,21 @@ MCEM iteratively fills in the missing data by sampling completions from the
 current model $\theta$ (sometimes called bootstrapping).
 
 - **E step:** Sample a completion for each $i$:
-  $\widehat{x}_i \sim p_{\theta}(\cdot \mid g(X_i) = 1)$.
+  $\widehat{x}_i \sim p_{\theta}(\cdot \mid g_i(X_i) = 1)$.
   This gives us a "complete" dataset that satisfies the observed constraints.
 
 - **M step:** Compute the MLE of $\theta$ on the completed dataset
-  $\{ \widehat{x}_i \}_{i=1}^n$.
+  $\{ \widehat{x}_i \}_{i=1}^n$.[ref]I'm using MCEM as a way to think about EM, not
+    recommending that you run it.  If you did, the estimate would keep jittering
+    instead of settling down.  One remedy is to keep the old completions and fit to
+    all of them.  This is follow-the-leader, the same strategy as DAgger
+    ([Ross et al., 2011](https://arxiv.org/abs/1011.0686)): the training data
+    depends on the current model, so train on everything gathered so far.
+    Gradually discounting the early completions, which came from a bad $\theta$,
+    gives stochastic approximation EM
+    ([Delyon et al., 1999](https://doi.org/10.1214/aos/1018031103)).[/ref]
 
-Note that sampling from $p_{\theta}(\cdot \mid g(X_i) = 1)$ is not
+Note that sampling from $p_{\theta}(\cdot \mid g_i(X_i) = 1)$ is not
 necessarily easy&mdash;it requires sampling from the posterior under the current
 model, which is often the hard part of EM regardless of the variant.  The point
 of MCEM is not that it is easier to *implement*, but that it is easier to *think
@@ -112,17 +121,43 @@ dataset&mdash;exactly the same code you'd write if you had observed the data
 directly.  This cleanly separates the conceptual story (complete the data, then
 fit) from the mathematical machinery.
 
+## Example: a mixture of two Gaussians
+
+Suppose each $X_i$ is a pair: a color, which is red with probability $\pi$ and blue
+otherwise, and a position, drawn from $\mathcal{N}(\mu_{\text{red}}, 1)$ or
+$\mathcal{N}(\mu_{\text{blue}}, 1)$ depending on the color.  We observe only the
+position $v_i$, so this is a function observation: $f$ throws away the color.  The
+parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
+
+- **E step:** <span data-em="e">Sample a color for each point</span>, which is red with probability
+  $$
+  \frac{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1)}{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1) + (1-\pi) \, \mathcal{N}(v_i; \mu_{\text{blue}}, 1)}
+  $$
+
+- **M step:** <span data-em="m">Fit the model to the colored points</span>: $\mu_{\text{red}}$ is the average position of
+  the red points, $\mu_{\text{blue}}$ is the average position of the blue points, and $\pi$
+  is the fraction of points that are red.
+
+<div id="em-figure"></div>
+<script defer src="/blog/js/em.js"></script>
+
 ## From MCEM to EM
 
 We could take more than one sample per $i$ in the E step.  If we took
 infinitely many samples, we would recover what traditional EM does.  In particular,
 traditional EM uses the complete distribution, $q_i$, when it is tractable to do
 so.  In other words, rather than sampling from $p_{\theta}(\cdot \mid
-g(X_i) = 1)$, we use the distribution directly in the M step to reduce the approximation error.
+g_i(X_i) = 1)$, we use the distribution directly in the M step to reduce the approximation error.
 
 Using the full distribution introduces some ugly notation that hides the signal.
 It also requires extending the M step to compute expectations over complete
-datasets, rather than just fitting a single dataset.  Leveraging the distribution
+datasets, rather than just fitting a single dataset:
+$$
+\theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{x \sim q_i}\left[ \log p_{\theta'}(x) \right],
+\qquad q_i(x) \defeq p_\theta(x \mid g_i(X_i) = 1)
+$$
+This is just MLE with fractional counts.  In the example, a point that is red with
+probability $0.7$ counts as $0.7$ of a red point and $0.3$ of a blue one.  Leveraging the distribution
 is generally an efficiency win (no sampling error, no need for many samples), so
 it is worth doing when tractable.  But the conceptual content is the same: EM is
 just MCEM with sampling replaced by exact expectations.

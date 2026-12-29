@@ -1,0 +1,94 @@
+// The figure in "The Simple Idea Behind EM": a mixture of two Gaussians with known variance. The little ones know where they stand but not
+// their color; the red and the blue one ride the hills being fitted. No libraries. A run is worked out ahead of time (simulate).
+(() => {
+const root = document.getElementById('em-figure'); if (!root) return;
+const CSS = `
+#em-figure{margin:2em 0 2.2em;clear:both}
+.em-stage{position:relative;height:430px;border-top:4px solid var(--ink,#14110f);border-bottom:4px solid var(--ink,#14110f)}
+.em-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.em-say{display:grid;text-align:left;min-height:3em;margin:14px 0 12px;line-height:1.5}.em-say>span{grid-area:1/1;visibility:hidden}.em-say>span.on{visibility:visible}
+.em-bar{display:flex;flex-wrap:wrap;gap:10px 14px}.em-bar>div{display:flex}
+.em-bar button{font:inherit;font-size:15px;line-height:1.2;min-height:44px;padding:8px 10px;margin:0 0 0 -1.5px;color:var(--ink,#14110f);background:#fffdf6;border:1.5px solid var(--ink,#14110f);border-radius:0;cursor:pointer}.em-bar button:first-child{margin-left:0}
+.em-bar button:hover{background:#e2d6b8}.em-bar button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}.em-bar [data-do=play]{min-width:64px}
+[data-em]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-em].on{background-size:100% 42%}
+@media(max-width:735px){.em-stage{height:380px}}
+`;
+const HTML = String.raw`
+<div class="em-stage"><canvas role="img" aria-label="Small critters stand along a line. A red and a blue critter each ride a hill. The small ones take on red or blue depending on the hills, then the hills move to fit the colors, again and again. Below, the track of where the two hills have been."></canvas></div>
+<div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E step: sample a color for each point.</span><span data-k="e-exact">E step: no sampling, each point is part red and part blue.</span><span data-k="m">M step: move each hill to the average of its points.</span><span data-k="d-one">With one sample per point, the hills keep jittering around the dashed lines, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>
+`;
+root.innerHTML = HTML; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+// The page's own math first (it loads what \\boldsymbol needs), then ours.
+{ let n = 0; const t = setInterval(() => { if (document.querySelector('.entry-content > p mjx-container')) { clearInterval(t); MathJax.typesetPromise([root]); } else if (++n > 200) clearInterval(t); }, 100); }
+const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R = '#d4261c', B = '#0d4f9e', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- the algorithm ----------
+const START = 91, N = 30, LIM = 5.2, STEPS = 40;
+function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const phi = d => Math.exp(-d * d / 2), red = (v, th) => { const a = th.p * phi(v - th.r), b = (1 - th.p) * phi(v - th.b); return a / (a + b || 1); };
+function mle(v, w, was) { const n = w.reduce((a, x) => a + x, 0), m = v.length - n; return { p: n / v.length, r: n > 1e-9 ? v.reduce((a, x, i) => a + x * w[i], 0) / n : was.r, b: m > 1e-9 ? v.reduce((a, x, i) => a + x * (1 - w[i]), 0) / m : was.b }; }
+const loglik = (v, th) => v.reduce((a, x) => a + Math.log((th.p * phi(x - th.r) + (1 - th.p) * phi(x - th.b)) / Math.sqrt(2 * Math.PI)), 0);
+function draw(seed) { const r = rng(seed), z = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), m = [-1.75, 1.45], v = []; while (v.length < N) { const x = m[r() < .55 ? 0 : 1] + z(); if (Math.abs(x) < LIM - .5) v.push(x); } return v.sort((a, b) => a - b); }
+function simulate(v, th, mode, seed) {   // T[t]: the color weights of the t-th E step, and the fit to them
+  const r = rng(seed), T = []; for (let t = 1; t <= STEPS; t++) {
+    const q = v.map(x => red(x, th)), w = q.map(p => mode === 'exact' ? p : r() < p ? 1 : 0), next = mle(v, w, th); T.push({ w, th: next });
+    if (mode === 'exact' && Math.abs(next.r - th.r) + Math.abs(next.b - th.b) < .004) break; th = next; } return T; }
+const best = (v, th) => { for (let i = 0; i < 3000; i++) th = mle(v, v.map(x => red(x, th)), th); return th; };
+window.EMFigure = { simulate, mle, red, best, draw, loglik };
+
+// ---------- playing ----------
+let data, th0, seed, run, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '';
+// frames: 0 is the start, then 2t-1 is the t-th E step and 2t its M step, then the end
+const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', turn = () => at + 1 >> 1;
+const dur = () => at === 0 ? 1.3 : at === end() ? 1 : (at % 2 ? 1.15 : 1) / (stepping ? 1 : turn() < 3 ? 1 : turn() < 6 ? 1.7 : turn() < 12 ? 3 : 5);
+function restart() { run = simulate(data, th0, mode, seed + 7); at = 0; u = 0; told = ''; }
+function fresh(s, th) { seed = s; data = draw(s); const r = rng(s + 1); th0 = th || (() => { const a = (r() * 2 - 1) * 3.6; return { p: .5, r: a, b: clamp(a + (r() < .5 ? -1 : 1) * (.8 + r()), -4.3, 4.3) }; })(); goal = best(data, th0); restart(); }
+const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-em]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
+function tell() { const ph = phase(), k = ph === 'e' ? 'e-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.em === ph && (ph !== 'e' || mode === 'one'))); }
+const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
+function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
+  if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
+  paint(); tell(); if (playing || stepping) wake(); }
+const play = on => { playing = on; stepping = false; name(); wake(); }, begin = () => { if (calm) u = 1; play(!calm); };
+btn('play').onclick = () => { if (at === end()) { restart(); play(true); } else { if (u >= 1) { at++; u = 0; } play(!playing); } };
+btn('step').onclick = () => { if (at === end()) return; if (u >= 1 || calm || at === 0) { at++; u = 0; } playing = false; if (calm) u = 1; else stepping = true; name(); wake(); };
+btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
+root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach(q => q.setAttribute('aria-pressed', q === b)); restart(); begin(); }; });
+
+// ---------- drawing ----------
+let w = 0, h = 0, S = 12, level = [];
+const X = v => w / 2 + v * (w - 24) / (2 * LIM);
+function pile() { S = clamp(w / 50, 10, 14.5); level = []; data.forEach((v, i) => { let l = 0; while (data.some((q, j) => j < i && level[j] === l && Math.abs(X(q) - X(v)) < S * 1.12)) l++; level.push(l); }); }
+function body(x, y, bw, bh) { c.beginPath(); c.moveTo(x - bw / 2, y); c.lineTo(x - bw / 2, y - bh + bw / 2); c.arc(x, y - bh + bw / 2, bw / 2, Math.PI, 0); c.lineTo(x + bw / 2, y); c.closePath(); }
+function critter(x, y, s, o) {   // x, y: between the feet; o.f: how much of it is red, or null for no color yet
+  const sq = o.sq || 1, bw = s * (1 + (1 - sq) * .6), bh = s * 1.15 * sq, leg = s * .26, lw = Math.max(1.2, s * .07); c.lineWidth = Math.max(1.5, s * .1); c.strokeStyle = K; c.lineCap = 'round';
+  [-1, 1].forEach(i => { const k = o.walk ? Math.sin(o.walk + i * 1.57) * s * .16 : 0; c.beginPath(); c.moveTo(x + i * bw * .22, y - leg); c.lineTo(x + i * bw * .22 + k, y - lw / 2); c.stroke(); });
+  y -= leg; body(x, y, bw, bh); if (o.f === null) { c.fillStyle = DIM; c.fill(); } else { c.fillStyle = B; c.fill(); if (o.f > 0) { c.save(); c.clip(); c.fillStyle = R; c.fillRect(x - bw, y - bh * o.f, bw * 2, bh * o.f + 1); c.restore(); } }
+  body(x, y, bw, bh); c.lineWidth = lw; c.stroke(); const e = s * .16, ey = y - bh * .62, g = o.look || [0, 0];
+  [-1, 1].forEach(i => { const ex = x + i * bw * .2; if (o.glad) { c.beginPath(); c.arc(ex, ey + e * .4, e * .8, Math.PI * 1.1, Math.PI * 1.9); c.strokeStyle = W; c.lineWidth = Math.max(1.3, s * .06); c.stroke(); } else { c.fillStyle = W; c.beginPath(); c.arc(ex, ey, e, 0, 7); c.fill(); c.fillStyle = K; c.beginPath(); c.arc(ex + g[0] * e * .4, ey + g[1] * e * .4, e * .55, 0, 7); c.fill(); } });
+}
+function paint() {
+  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), was = k => k <= 0 ? th0 : run[k - 1].th;
+  const a = ph === 'start' ? th0 : was(t - 1), b = ph === 'start' ? th0 : was(t), go = ph === 'm' ? ease(clamp(u / .8, 0, 1)) : ph === 'done' ? 1 : 0, th = { p: mix(a.p, b.p, go), r: mix(a.r, b.r, go), b: mix(a.b, b.b, go) };
+  const G = h * .64, big = clamp(w / 17, 27, 38), A = (G - big * 1.6) / .96, rows = h - G - 26, y0 = G + 16;
+  // the hills, and who rides them; one hill is seen through the other
+  const hill = (m, p) => { c.beginPath(); c.moveTo(X(-LIM), G); for (let v = -LIM; v <= LIM; v += .05) c.lineTo(X(v), G - A * p * phi(v - m)); c.lineTo(X(LIM), G); c.closePath(); };
+  [[th.r, th.p, R], [th.b, 1 - th.p, B]].forEach(([m, p, col]) => { hill(m, p); c.globalAlpha = .3; c.fillStyle = col; c.fill(); c.globalAlpha = 1; c.lineWidth = 2; c.strokeStyle = col; c.stroke(); });
+  c.fillStyle = K; c.fillRect(0, G - 1, w, 2.5);
+  // where exact EM ends up, and where the hills have been
+  c.setLineDash([4, 5]); c.lineWidth = 1.5; c.strokeStyle = K; [goal.r, goal.b].forEach(v => { c.beginPath(); c.moveTo(X(v), G + 4); c.lineTo(X(v), h - 6); c.stroke(); }); c.setLineDash([]);
+  const row = rows / STEPS, now = ph === 'start' ? 0 : ph === 'e' ? t - 1 : ph === 'done' ? t : t - 1 + go;
+  [['r', R], ['b', B]].forEach(([k, col]) => { c.beginPath(); c.moveTo(X(th0[k]), y0); for (let i = 1; i <= Math.floor(now); i++) c.lineTo(X(was(i)[k]), y0 + i * row); c.lineTo(X(th[k]), y0 + now * row); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = col; c.stroke(); c.fillStyle = col; c.beginPath(); c.arc(X(th[k]), y0 + now * row, 4.5, 0, 7); c.fill(); });
+  // the data
+  data.forEach((v, i) => { const cur = ph === 'start' ? null : run[t - 1].w[i], old = t > 1 ? run[t - 2].w[i] : null; let f = cur, y = 0, sq = 1; if (ph === 'e') { const k = clamp((u - .45 * i / N) / .45, 0, 1); f = k < .5 ? old : cur; y = Math.sin(k * Math.PI) * S * 1.1; if (k > 0 && k < .12) sq = .8; }
+    critter(X(v), G - 1 - level[i] * S * 1.45 - y, S, { f, sq, look: [clamp(((th.r + th.b) / 2 - v) / 2, -1, 1), -1], glad: false }); });
+  [[th.r, th.p, 1, a.r, b.r], [th.b, 1 - th.p, 0, a.b, b.b]].forEach(([m, p, f, x0, x1]) => { const moving = ph === 'm' && go < 1 && Math.abs(x1 - x0) > .02; critter(X(m), G - A * p + 1, big, { f, walk: moving ? X(m) * .35 : 0, look: [moving ? Math.sign(x1 - x0) : 0, moving ? 0 : 1], glad: ph === 'done' && mode !== 'one' }); });
+}
+new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); pile(); paint(); }).observe(stage);
+new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
+const fresh0 = fresh; fresh = (...q) => { fresh0(...q); if (w) pile(); };
+fresh(START, { p: .5, r: -4.2, b: -3.2 }); if (calm) u = 1; name(); tell();
+if (location.hash === '#em-debug') Object.assign(EMFigure, { goto: (m, a, b) => { root.querySelector(`[data-m=${m}]`).click(); playing = false; at = Math.min(a, end()); u = b; name(); paint(); tell(); }, info: () => ({ its: run.length, goal, last: run[run.length - 1].th }) });
+})();
