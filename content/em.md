@@ -94,8 +94,8 @@ Repeat until convergence.
 
 Consider a slightly dumbed-down version of EM, called Monte Carlo EM (MCEM).
 
-MCEM iteratively fills in the missing data by sampling completions from the
-current model $\theta$ (sometimes called bootstrapping).
+MCEM iteratively fills in (**imputes**) the missing data by sampling completions
+from the current model $\theta$.
 
 - **E step:** Sample a completion for each $i$:
   $\widehat{x}_i \sim p_{\theta}(\cdot \mid g_i(X_i) = 1)$.
