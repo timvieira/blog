@@ -46,17 +46,23 @@ than $\mathcal{O}(d)$ evaluations, e.g.,
 or even REINFORCE obtain gradients approximations with just $\mathcal{O}(1)$
 evaluations per iteration.[/ref]
 
-**Can we do better?** Suppose we had $(d+1)$ arbitrary points
+**Can we do better?** Suppose we had <span data-nm="drop">$(d+1)$ arbitrary points</span>
 $\boldsymbol{x}^{(1)}, \ldots, \boldsymbol{x}^{(d+1)}$ in $\mathbb{R}^n$ with
 values $f^{(i)} = f(\boldsymbol{x}^{(i)}).$ Can we find efficiently find a
 descent direction without extra $f$ evaluations?
 
-**The Nelder-Mead trick:** Take the worst-performing point in this set
-$\boldsymbol{x}^{(\text{worst})}$ and consider moving that point through the
-center-of-mass of the $d$ remaining points. Call this the NM direction. At some
-point along that direction (think line search) there will be a good place to put
-that point, which will make it the new best point. We can now repeat this
+**The Nelder-Mead trick:** Take <span data-nm="worst">the worst-performing point in this set
+$\boldsymbol{x}^{(\text{worst})}$</span> and consider moving that point through the
+<span data-nm="center">center-of-mass of the $d$ remaining points</span>. Call this <span data-nm="direction">the NM direction</span>. At <span data-nm="search">some
+point along that direction (think line search)</span> there will be <span data-nm="flip">a good place to put
+that point</span>, which will make it the new best point. We can now repeat this
 process: pick the worst point, reflect it through the center of mass, etc.
+
+<figure id="nelder-mead">
+<img src="/blog/images/Nelder-Mead_Himmelblau.gif" alt="Nelder-Mead animation (source: Wikipedia page for Nelder-Mead)">
+<script defer src="/blog/js/nelder-mead.js"></script>
+</figure>
+
 
  - The cost of finding the NM descent direction requires no additional function
    evaluations, which allows the method to be very frugal with function
@@ -85,11 +91,6 @@ process: pick the worst point, reflect it through the center of mass, etc.
    (i.e., worst performing) point is the one most likely to be affected by
    "gravity" which causes it to flip through the middle of the blob, as the
    other points stay stuck.
-
-   <center>
-   ![Nelder-Mead animation](/blog/images/Nelder-Mead_Himmelblau.gif)
-   <br/>*(animation source: Wikipedia page for Nelder-Mead)*
-   </center>
 
  - This is exactly the descent direction used in the
    [Nelder-Mead algorithm](https://en.wikipedia.org/wiki/Nelder%E2%80%93Mead_method)
