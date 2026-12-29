@@ -94,7 +94,7 @@ if (location.hash === '#em-debug') Object.assign(EMFigure, { goto: (m, a, b) => 
 })();
 
 // The second one: learning to reason. Each critter is a rationale, a path sampled from the question to one of the answers. The paths are the
-// model: a choice at every fork. Those who reach the right answer are kept, and the choices are refitted to them, part of the way or all of it.
+// model: a choice at every fork. Those who reach a right answer are kept, and the choices are refitted to them, part of the way or all of it.
 (() => {
 const root = document.getElementById('star-figure'); if (!root || !window.EMFigure) return;
 const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', ROAD = '#d9c69c';
@@ -103,18 +103,18 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 [data-star]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-star].on{background-size:100% 42%}
 @media(max-width:735px){.star-stage{height:340px}}` }));
 root.innerHTML = String.raw`
-<div class="em-stage star-stage"><canvas role="img" aria-label="Critters walk from a question along branching paths to four doors, one of which is the right answer. Those at a wrong door drop out. The paths of the others get wider, and in the next round more critters find the right door."></canvas><div class="star-p"><b></b>chance of the right answer</div></div>
-<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow door is the right answer. The wider a path, the more likely the model is to take it.</span><span data-k="e">E step: sample rationales, and keep those that reach the right answer.</span><span data-k="m">M step: refit the model to the ones we kept, part of the way.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches the right answer.</span><span data-k="stop">That was the last round.</span></div>
+<div class="em-stage star-stage"><canvas role="img" aria-label="Critters walk from a question along branching paths to four doors, two of which are right answers. Those at a wrong door drop out. The paths of the others get wider, and in the next round more critters find a right door."></canvas><div class="star-p"><b></b>chance of a right answer</div></div>
+<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The wider a path, the more likely the model is to take it.</span><span data-k="e">E step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M step: refit the model to the ones we kept, part of the way.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New model</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), pct = root.querySelector('.star-p b');
 
 // ---------- the algorithm ----------
-const SIZES = [1, 3, 3, 4], RIGHT = 2, CROWD = 12, ROUNDS = 12, STEP = .4;   // the forks in each column; the doors are the last one
+const SIZES = [1, 3, 3, 4], RIGHT = [0, 2], CROWD = 12, ROUNDS = 12, STEP = .4;   // the forks in each column; the doors are the last one
 const norm = a => { const z = a.reduce((x, y) => x + y, 0); return a.map(x => x / z); }, pick = (p, r) => { let i = 0; while (i < p.length - 1 && (r -= p[i]) > 0) i++; return i; };
-const model = r => [0, 1, 2].map(l => Array.from({ length: SIZES[l] }, () => norm(Array.from({ length: SIZES[l + 1] }, (_, j) => (.35 + r()) * (l === 2 && j === RIGHT ? .32 : 1)))));
-const reach = th => { const V = [[1]]; th.forEach((T, l) => V.push(Array.from({ length: SIZES[l + 1] }, (_, j) => V[l].reduce((a, v, i) => a + v * T[i][j], 0)))); return V; }, success = th => reach(th)[3][RIGHT];
+const model = r => [0, 1, 2].map(l => Array.from({ length: SIZES[l] }, () => norm(Array.from({ length: SIZES[l + 1] }, (_, j) => (.35 + r()) * (l === 2 && RIGHT.includes(j) ? .11 : 1)))));
+const reach = th => { const V = [[1]]; th.forEach((T, l) => V.push(Array.from({ length: SIZES[l + 1] }, (_, j) => V[l].reduce((a, v, i) => a + v * T[i][j], 0)))); return V; }, success = th => { const V = reach(th)[3]; return RIGHT.reduce((a, j) => a + V[j], 0); };
 function fit(th, kept, eta) { return th.map((T, l) => T.map((p, i) => { const n = p.map(() => 0); kept.forEach(k => { if (k[l] === i) n[k[l + 1]]++; }); const z = n.reduce((a, b) => a + b, 0); return z ? p.map((x, j) => mix(x, n[j] / z, eta)) : p; })); }   // the log-likelihood is concave in p, so going part of the way improves it too
-function simulate(th, eta, seed) { const r = rng(seed), T = []; while (T.length < ROUNDS && success(th) < .97) { const paths = Array.from({ length: CROWD }, () => { const k = [0]; for (let l = 0; l < 3; l++) k.push(pick(th[l][k[l]], r())); return k; }), kept = paths.filter(k => k[3] === RIGHT), next = fit(th, kept, eta); T.push({ paths, kept, th, next }); th = next; } return T; }
+function simulate(th, eta, seed) { const r = rng(seed), T = []; while (T.length < ROUNDS && success(th) < .97) { const paths = Array.from({ length: CROWD }, () => { const k = [0]; for (let l = 0; l < 3; l++) k.push(pick(th[l][k[l]], r())); return k; }), kept = paths.filter(k => RIGHT.includes(k[3])), next = fit(th, kept, eta); T.push({ paths, kept, th, next }); th = next; } return T; }
 EMFigure.star = { model, success, simulate, fit, rng };
 
 // ---------- playing ----------
@@ -139,14 +139,14 @@ const bend = (a, b, t) => { const s = 1 - t, m = (a[0] + b[0]) / 2; return [s * 
 const road = (a, b, wd, col) => { const m = (a[0] + b[0]) / 2; c.beginPath(); c.moveTo(...a); c.bezierCurveTo(m, a[1], m, b[1], ...b); c.lineWidth = wd; c.strokeStyle = col; c.lineCap = 'round'; c.stroke(); };
 function paint() {
   if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), q = run.length ? round() : null, go = ph === 'm' ? ease(clamp((u - .35) / .5, 0, 1)) : 0, th = ph === 'start' || !q ? th0 : ph === 'done' ? final() : q.th.map((T, l) => T.map((p, i) => p.map((x, j) => mix(x, q.next[l][i][j], go)))), V = reach(th), S = clamp(w / 46, 12, 15);
-  const text = Math.round(100 * V[3][RIGHT]) + '%'; if (pct.textContent !== text) pct.textContent = text;
+  const text = Math.round(100 * success(th)) + '%'; if (pct.textContent !== text) pct.textContent = text;
   const E = []; th.forEach((T, l) => T.forEach((p, i) => p.forEach((x, j) => E.push([l, i, j, V[l][i] * x])))); E.sort((a, b) => a[3] - b[3]).forEach(([l, i, j, m]) => road(node(l, i), node(l + 1, j), 1 + 24 * m + 5 * Math.sqrt(m), ROAD));
   if (ph === 'm') q.kept.forEach((k, n) => { for (let l = 0; l < 3; l++) { const o = (n % 5 - 2) * 2.2, a = node(l, k[l]), b = node(l + 1, k[l + 1]); road([a[0], a[1] + o], [b[0], b[1] + o], 1.6, R); } });
   for (let l = 1; l < 3; l++) for (let i = 0; i < SIZES[l]; i++) { c.fillStyle = K; c.beginPath(); c.arc(...node(l, i), 4.5, 0, 7); c.fill(); }
-  for (let i = 0; i < 4; i++) { const [x, y] = node(3, i), dw = 74, dh = 56; c.beginPath(); c.moveTo(x, y + 18); c.lineTo(x, y + 18 - dh + 20); c.arcTo(x, y + 18 - dh, x + 20, y + 18 - dh, 20); c.arcTo(x + dw, y + 18 - dh, x + dw, y + 18, 20); c.lineTo(x + dw, y + 18); c.closePath(); c.fillStyle = i === RIGHT ? Y : DIM; c.fill(); c.lineWidth = 2.5; c.strokeStyle = K; c.stroke(); }
+  for (let i = 0; i < 4; i++) { const [x, y] = node(3, i), dw = 74, dh = 56; c.beginPath(); c.moveTo(x, y + 18); c.lineTo(x, y + 18 - dh + 20); c.arcTo(x, y + 18 - dh, x + 20, y + 18 - dh, 20); c.arcTo(x + dw, y + 18 - dh, x + dw, y + 18, 20); c.lineTo(x + dw, y + 18); c.closePath(); c.fillStyle = RIGHT.includes(i) ? Y : DIM; c.fill(); c.lineWidth = 2.5; c.strokeStyle = K; c.stroke(); }
   { const [x, y] = node(0, 0); c.fillStyle = W; c.strokeStyle = K; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 21, 0, 7); c.fill(); c.stroke(); c.fillStyle = K; c.font = '900 27px Jost, Futura, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', x, y + 1.5); }
   if (!q || ph === 'start' || ph === 'done') return;
-  let home = 0; const crowd = q.paths.map((k, n) => { const ok = k[3] === RIGHT, slot = ok ? home++ : 0, t = ph === 'm' ? 9 : (u * 4.2 - n * .13) / 2, o = { f: null, c: [B, R, W][n % 3] }; if (t <= 0) return null;
+  const home = [0, 0, 0, 0], crowd = q.paths.map((k, n) => { const ok = RIGHT.includes(k[3]), slot = ok ? home[k[3]]++ : 0, t = ph === 'm' ? 9 : (u * 4.2 - n * .13) / 2, o = { f: null, c: [B, R, W][n % 3] }; if (t <= 0) return null;
     if (t < 1) { const z = t * 3, l = Math.min(2, Math.floor(z)), p = bend(node(l, k[l]), node(l + 1, k[l + 1]), z - l); return [p[0], p[1] + S * .5 + (n % 3 - 1) * 4, { ...o, walk: t * 60, look: [1, 0] }]; }
     const [x, y] = node(3, k[3]); if (ok) { const s = clamp((t - 1) * 4, 0, 1), tx = x + 11 + slot % 4 * 17.5, ty = y + 16 - Math.floor(slot / 4) * 16.5; return [mix(x, tx, s), mix(y + S * .5, ty, s) - Math.sin(s * Math.PI) * 9, { ...o, glad: true }]; }
     const f = t - 1; if (f > .55 || ph === 'm') return null; return [x - f * 34, y + S * .5 - 110 * f + 900 * f * f, { ...o, look: [0, 1] }]; });
@@ -154,6 +154,6 @@ function paint() {
 }
 new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); paint(); }).observe(stage);
 new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
-fresh(3); if (calm) u = 1; name(); tell();
+fresh(62); if (calm) u = 1; name(); tell();
 if (location.hash === '#em-debug') EMFigure.star.goto = (a, b) => { playing = false; at = Math.min(a, end()); u = b; name(); paint(); tell(); };
 })();

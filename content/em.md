@@ -172,8 +172,8 @@ $\theta'$, evaluated at $\theta' = \theta$, is exactly $\nabla \mathcal{L}(\thet
 
 ## Example: learning to reason
 
-How do we train a language model to reason using questions with known answers, but no
-worked solutions?  Here is an idealized version of STaR
+How do we train a language model to reason using questions whose answers we can check, but
+without worked solutions?  Here is an idealized version of STaR
 ([Zelikman et al., 2022](https://arxiv.org/abs/2203.14465)).[ref]The practical magic: STaR
 starts from a prompt with a few worked examples.  It decodes greedily instead of sampling,
 so it tries each question once.  If that fails, it tries again with the correct answer as a
@@ -181,9 +181,9 @@ hint, which is not a sample from the posterior.  Questions that it still gets wr
 out of that round.  Each round fine-tunes the original model, rather than the latest
 one.[/ref]  In this case, $X_i$ is a
 rationale followed by an answer to question $i$, and $g_i$ checks whether the answer is
-correct.  (Everything is conditioned on the question, which I'll leave implicit.)
+correct; there may be more than one correct answer, and many ways to reach each one.  (Everything is conditioned on the question, which I'll leave implicit.)
 
-- **E step:** <span data-star="e">Sample rationales, and keep those that reach the correct answer</span>.  This is
+- **E step:** <span data-star="e">Sample rationales, and keep those that reach a correct answer</span>.  This is
   rejection sampling from $p_\theta(\cdot \mid g_i(X_i) = 1)$.
 
 - **M step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
