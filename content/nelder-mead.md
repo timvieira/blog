@@ -22,7 +22,7 @@ There are many ways to optimize a function! The gradient just happens to have a
 [computationally efficient](/blog/evaluating-fx-is-as-fast-as-fx/)
 shortcut for finding *the direction of steepest descent* in Euclidean space.
 
-**What is a descent direction anyway?** For minimizing an function $f:
+**What is a descent direction anyway?** For minimizing a function $f:
 \mathbb{R}^d \mapsto \mathbb{R}$, a descent direction for $f$ is a
 $(d+1)$-dimensional hyperplane. The gradient gives a unique hyperplane that is
 tangent to the surface of $f$ at the point $x$; the $(d+1)^{\text{th}}$
@@ -40,22 +40,22 @@ evaluations, not $d+1$.
 [few](http://timvieira.github.io/blog/gradient-vector-product/)
 [times](http://timvieira.github.io/blog/how-to-test-gradient-implementations/). This
 shouldn't be surprising since that's the size of the object we're looking for
-anyways![ref]Note that we can get noisy, approximations with much fewer
+anyways![ref]Note that we can get noisy approximations with many fewer
 than $\mathcal{O}(d)$ evaluations, e.g.,
 [SPSA](https://en.wikipedia.org/wiki/Simultaneous_perturbation_stochastic_approximation)
 or even REINFORCE obtain gradients approximations with just $\mathcal{O}(1)$
 evaluations per iteration.[/ref]
 
 **Can we do better?** Suppose we had <span data-nm="drop">$(d+1)$ arbitrary points</span>
-$\boldsymbol{x}^{(1)}, \ldots, \boldsymbol{x}^{(d+1)}$ in $\mathbb{R}^n$ with
-values $f^{(i)} = f(\boldsymbol{x}^{(i)}).$ Can we find efficiently find a
+$\boldsymbol{x}^{(1)}, \ldots, \boldsymbol{x}^{(d+1)}$ in $\mathbb{R}^d$ with
+values $f^{(i)} = f(\boldsymbol{x}^{(i)}).$ Can we efficiently find a
 descent direction without extra $f$ evaluations?
 
 **The Nelder-Mead trick:** Take <span data-nm="worst">the worst-performing point in this set
 $\boldsymbol{x}^{(\text{worst})}$</span> and consider moving that point through the
 <span data-nm="center">center-of-mass of the $d$ remaining points</span>. Call this <span data-nm="direction">the NM direction</span>. At <span data-nm="search">some
 point along that direction (think line search)</span> there will be <span data-nm="flip">a good place to put
-that point</span>, which will make it the new best point. We can now repeat this
+that point</span>, which will often make it the new best point. We can now repeat this
 process: pick the worst point, reflect it through the center of mass, etc.
 
 <figure id="nelder-mead">
@@ -73,7 +73,7 @@ process: pick the worst point, reflect it through the center of mass, etc.
  - Finding the worst point can be done in time $\mathcal{O}(\log d)$ using a
    [heap](https://en.wikipedia.org/wiki/Heap_(data_structure)).
 
- - This NM direction might is not the steepest descent direction&mdash;like the
+ - This NM direction is not the steepest descent direction&mdash;like the
    gradient&mdash;but it does give a reasonable descent direction to
    follow. Often, the NM direction is more useful than the gradient direction
    because it is not based on an infinitesimal ball around the current point
@@ -83,13 +83,13 @@ process: pick the worst point, reflect it through the center of mass, etc.
  - On high-dimensional problems, NM requires a significant number of "warm up"
  *function* evaluations before it can take its first informed step. Whereas,
  gradient descent could plausibly CONVERGE in fewer *gradient* evaluations
- (assuming sufficiently "nice" functions)! So, if you have high-dimensional
- problem and efficient gradients, use them.
+ (assuming sufficiently "nice" functions)! So, if you have a
+ high-dimensional problem and efficient gradients, use them.
 
- - In three dimensions, we can visualize this as a tetrahedron with corners that
-   "stick" to the surface of the function. At each iterations, the highest
+ - For $d = 2$, we can visualize this as a triangle with corners that
+   "stick" to the surface of the function. At each iteration, the highest
    (i.e., worst performing) point is the one most likely to be affected by
-   "gravity" which causes it to flip through the middle of the blob, as the
+   "gravity" which causes it to flip through the middle of the triangle, as the
    other points stay stuck.
 
  - This is exactly the descent direction used in the
@@ -109,7 +109,7 @@ process: pick the worst point, reflect it through the center of mass, etc.
 ### Summary
 
 I described the Nelder-Mead search direction as an efficient way to leverage
-past function evaluations to find a descent directions, which serves as a
+past function evaluations to find a descent direction, which serves as a
 reasonable alternative to gradients when they are unavailable (or not useful).
 
 
