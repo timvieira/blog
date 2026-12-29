@@ -48,6 +48,8 @@ Consider the following examples:
    $\mathcal{X}_i$, of $X$'s domain, $g_i(X_i) = \ind{X_i \in \mathcal{X}_i}$.
 
 4. Incomplete, function observation: $g_i(X_i) = \ind{y_i = f(X_i)}$ for a function $f$ that is not necessarily invertible.
+   For example, $X_i$ is a parse tree and we observe only its sentence, $y_i$.  EM for
+   context-free grammars is the inside-outside algorithm.
 
 
 There are many possible forms of incomplete observation (i.e., families of $g$
@@ -156,11 +158,45 @@ $$
 \theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{x \sim q_i}\left[ \log p_{\theta'}(x) \right],
 \qquad q_i(x) \defeq p_\theta(x \mid g_i(X_i) = 1)
 $$
-This is just MLE with fractional counts.  In the example, a point that is red with
+This is just MLE with fractional counts.  In the mixture example, a point that is red with
 probability $0.7$ counts as $0.7$ of a red point and $0.3$ of a blue one.  Leveraging the distribution
 is generally an efficiency win (no sampling error, no need for many samples), so
 it is worth doing when tractable.  But the conceptual content is the same: EM is
 just MCEM with sampling replaced by exact expectations.
+
+The M step doesn't have to be solved optimally, either.  Any $\theta'$ that improves on
+$\theta$ in the M step also improves $\mathcal{L}$, so we can stop early, e.g., after a few
+gradient steps.  This is called generalized EM.  If we take just one gradient step, it's
+gradient ascent on $\mathcal{L}$.[ref]The gradient of the M step's objective with respect to
+$\theta'$, evaluated at $\theta' = \theta$, is exactly $\nabla \mathcal{L}(\theta)$.[/ref]
+
+## Example: learning to reason
+
+STaR ([Zelikman et al., 2022](https://arxiv.org/abs/2203.14465)) trains a language model to
+reason using questions with known answers, but no worked solutions.  Here, $X_i$ is a
+rationale followed by an answer to question $i$, and $g_i$ checks whether the answer is
+correct.  (Everything is conditioned on the question, which I'll leave implicit.)
+
+- **E step:** <span data-star="e">Sample rationales, and keep those that reach the correct answer</span>.  This is
+  rejection sampling from $p_\theta(\cdot \mid g_i(X_i) = 1)$.
+
+- **M step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
+  don't solve it optimally.
+
+<div id="star-figure"></div>
+
+This is also reinforcement learning with a reward of $1$ for a correct answer and $0$
+otherwise:
+$$
+\nabla_\theta \log p_\theta(g_i(X_i) = 1) = \frac{\mathbb{E}_{x \sim p_\theta}\left[ g_i(x) \, \nabla_\theta \log p_\theta(x) \right]}{p_\theta(g_i(X_i) = 1)}
+$$
+The numerator is the policy gradient, and the denominator is the probability of answering
+correctly.  So EM maximizes the *log* of the success probability, which puts more weight on
+the hard questions.[ref]STaR takes some shortcuts: it decodes greedily instead of sampling,
+gives the model the answer as a hint when it fails, and drops the questions it never gets
+right.  The connection to EM is spelled out by
+[Singh et al. (2023)](https://arxiv.org/abs/2312.06585), and EM for reinforcement learning
+goes back to [Dayan & Hinton (1997)](https://doi.org/10.1162/neco.1997.9.2.271).[/ref]
 
 ## Takeaway
 
