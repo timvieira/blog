@@ -123,6 +123,38 @@ dataset&mdash;exactly the same code you'd write if you had observed the data
 directly.  This cleanly separates the conceptual story (complete the data, then
 fit) from the mathematical machinery.
 
+## Example: running times with a time limit
+
+Suppose we want to know the average running time of an algorithm, but we stop each run at
+a time limit, $c$.  Here, $X_i$ is how long run $i$ would have taken.  If the run finishes,
+we observe $X_i$ completely.  If it doesn't, we know only that $X_i > c$, which is an interval
+observation with $a_i = c$ and $b_i = \infty$.  What should we do with the runs that timed
+out?  Throwing them away underestimates the average, and so does pretending that they
+finished at $c$.
+
+To keep it simple, suppose that running times are exponentially distributed with mean $\mu$,
+so $\theta = \mu$.[ref]Real running times often have heavier tails.  With a different
+distribution, e.g., a log-normal, the E step samples from its tail beyond $c$, and
+everything else stays the same.[/ref]
+
+- **E step:** <span data-cap="e">Sample a finishing time for each run that timed out</span>, given that it takes longer
+  than $c$.  The exponential distribution is memoryless, so this is just $c$ plus a fresh
+  sample with mean $\mu$.
+
+- **M step:** <span data-cap="m">Set $\mu$ to the average of all the finishing times</span>, observed and imputed.
+
+<div id="cap-figure"></div>
+
+In this case, we can work out where EM ends up.  If we use the average instead of a
+sample, each run that timed out is filled in with $c + \mu$.[ref]Filling in the average is exact
+here because $\log p_\theta(x)$ is linear in $x$.  In general, it's not enough: the M step needs
+the average of $\log p_\theta(x)$, which is not $\log p_\theta$ of the average.[/ref]  The estimate
+stops changing when $\mu$ is the average of the filled-in data, and solving for $\mu$ gives
+$$
+\mu = \frac{\text{total time spent running}}{\text{number of runs that finished}}
+$$
+The runs that timed out count toward the time, but not toward the number of runs.
+
 ## Example: a mixture of two Gaussians
 
 Suppose each $X_i$ is a pair: a color, which is red with probability $\pi$ and blue

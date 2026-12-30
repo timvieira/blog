@@ -169,3 +169,65 @@ new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isInte
 fresh(62); if (calm) u = 1; name(); tell();
 if (location.hash === '#em-debug') EMFigure.star.goto = (a, b) => { playing = false; at = Math.min(a, end()); u = b; name(); paint(); tell(); };
 })();
+
+// The third one, which comes first in the post: running times with a time limit. Each lane is a run. The blue ones finished. The red ones were
+// stopped at the limit, so the E step has them run on to a finishing time, and the M step moves the flag to the average.
+(() => {
+const root = document.getElementById('cap-figure'); if (!root || !window.EMFigure) return;
+const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', LANE = '#dccaa2';
+document.head.append(Object.assign(document.createElement('style'), { textContent: `
+#cap-figure{margin:2em 0 2.2em;clear:both}
+[data-cap]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-cap].on{background-size:100% 42%}` }));
+root.innerHTML = String.raw`
+<div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Then the red ones run on past the gate to an imputed finishing time, and a flag moves to the average of all the finishing times, again and again."></canvas></div>
+<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. The flag is the average if we pretend that they finished right there.</span><span data-k="e-one">E step: sample a finishing time for each red run, somewhere past the limit.</span><span data-k="e-exact">E step: send each red run to its average finishing time, $c + \mu$.</span><span data-k="m">M step: move the flag to the average of all the finishing times.</span><span data-k="d-one">With one sample per run, the flag keeps jittering around the dashed line, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
+const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
+
+// ---------- the algorithm ----------
+const RUNS = 14, CAP = 1, TRUE = 1.6, MAX = 4.8, TURNS = 25, mean = a => a.reduce((x, y) => x + y, 0) / a.length, expo = (r, mu) => -mu * Math.log(1 - r());
+const race = seed => { const r = rng(seed); for (;;) { const x = Array.from({ length: RUNS }, () => expo(r, TRUE)), k = x.filter(t => t > CAP).length; if (k >= 5 && k <= 9) return x.map(t => t > CAP ? null : t); } };   // null: stopped at the limit
+const answer = x => x.reduce((a, t) => a + (t ?? CAP), 0) / x.filter(t => t !== null).length;
+function simulate(x, mode, seed) { const r = rng(seed), T = []; let mu = mean(x.map(t => t ?? CAP)); while (T.length < TURNS) { const full = x.map(t => t ?? CAP + (mode === 'exact' ? mu : expo(r, mu))), next = mean(full); T.push({ full, mu: next }); if (mode === 'exact' && Math.abs(next - mu) < .004) break; mu = next; } return T; }
+EMFigure.cap = { race, answer, simulate, CAP };
+
+// ---------- playing ----------
+let data, seed, run, mu0, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '', w = 0, h = 0;
+const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', turn = () => at + 1 >> 1;
+const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 1.7 : 1.1) / (stepping || turn() < 3 ? 1 : turn() < 6 ? 1.6 : 2.6);
+const restart = () => { run = simulate(data, mode, seed + 7); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; data = race(s); mu0 = mean(data.map(t => t ?? CAP)); goal = answer(data); restart(); };
+const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-cap]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
+function tell() { const ph = phase(), k = ph === 'e' ? 'e-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.cap === ph && (ph !== 'e' || mode === 'one'))); }
+const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
+function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
+  if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
+  paint(); tell(); if (playing || stepping) wake(); }
+const play = on => { playing = on; stepping = false; name(); wake(); }, begin = () => { if (calm) u = 1; play(!calm); };
+btn('play').onclick = () => { if (at === end()) { restart(); play(true); } else { if (u >= 1) { at++; u = 0; } play(!playing); } };
+btn('step').onclick = () => { if (at === end()) return; if (u >= 1 || calm || at === 0) { at++; u = 0; } playing = false; if (calm) u = 1; else stepping = true; name(); wake(); };
+btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
+root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach(q => q.setAttribute('aria-pressed', q === b)); restart(); at = 1; begin(); }; });   // no need to watch the race again
+
+// ---------- drawing ----------
+const X = t => 14 + Math.min(t, MAX) / MAX * (w - 32);
+function paint() {
+  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), top = 34, G = h - 48, row = (G - top - 8) / RUNS, S = clamp(row * .62, 11, 14.5), was = k => k <= 0 ? mu0 : run[k - 1].mu;
+  const go = ph === 'm' ? ease(clamp(u / .8, 0, 1)) : 1, mu = ph === 'start' ? mu0 : ph === 'e' ? was(t - 1) : mix(was(t - 1), was(t), go), Y0 = i => top + (i + 1) * row;
+  for (let i = 0; i < RUNS; i++) { c.fillStyle = LANE; c.fillRect(X(0), Y0(i) - .5, w - 18 - X(0), 1.2); } c.fillStyle = K; c.fillRect(X(0) - 1, G, w - 17 - X(0), 2.5);
+  c.setLineDash([4, 5]); c.lineWidth = 1.5; c.strokeStyle = K; c.beginPath(); c.moveTo(X(goal), top - 4); c.lineTo(X(goal), h - 6); c.stroke(); c.setLineDash([]);
+  c.fillRect(X(CAP) + S * .62, top - 8, 4, G - top + 8); c.font = "15px 'Libre Caslon Text', Georgia, serif"; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('time limit', X(CAP) + S * .62 - 1, top - 15);
+  // the flag, and where it has been
+  const last_ = ph === 'start' ? 0 : ph === 'e' ? t - 1 : t; c.fillStyle = Y; for (let k = 0; k < last_; k++) { c.beginPath(); c.arc(X(was(k)), h - 8, 2.6, 0, 7); c.fill(); }
+  if (ph !== 'start' || u > .82) { const x = X(mu), big = 26, moving = ph === 'm' && go < 1 && Math.abs(was(t) - was(t - 1)) > .01, dir = Math.sign(was(t) - was(t - 1)); c.fillStyle = K; c.fillRect(x - 1.2, top - 2, 2.4, h - top - 12); c.beginPath(); c.moveTo(x, top - 2); c.lineTo(x + 26, top + 7); c.lineTo(x, top + 16); c.closePath(); c.fillStyle = Y; c.fill(); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke();
+    critter(c, x, h - 14, big, { f: null, c: Y, walk: moving ? x * .5 : 0, look: [moving ? dir : 0, moving ? 0 : -1], glad: ph === 'done' && mode === 'exact' }); }
+  // the runs
+  data.forEach((d, i) => { const done = d !== null, lim = d ?? CAP; let x = lim, walk = 0, glad = done, hop = 0;
+    if (ph === 'start') { const s = u * 1.35 * CAP; x = Math.min(s, lim); if (s < lim) { walk = s * 60 + i; glad = false; } else if (!done) { const k = (s - lim) / .12; if (k < 1) x -= Math.sin(k * Math.PI) * .07; } }
+    else if (!done) { const from = t > 1 ? run[t - 2].full[i] : CAP, to = run[t - 1].full[i]; if (ph === 'e') { const k = ease(clamp((u - .012 * i) / .8, 0, 1)); x = mix(from, to, k); if (k > 0 && k < 1) walk = X(x) * .5 + i; if (t === 1) { const f = clamp((X(x) - X(CAP)) / (S * 2.2), 0, 1); hop = Math.sin(f * Math.PI) * S * .9; } } else x = to; }
+    critter(c, X(x), Y0(i) - hop, S, { f: null, c: done ? B : R, walk, look: [1, 0], glad }); });
+}
+new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); paint(); }).observe(stage);
+new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
+fresh(8); if (calm) u = 1; name(); tell();
+if (location.hash === '#em-debug') EMFigure.cap.goto = (m, a, b) => { root.querySelector(`[data-m=${m}]`).click(); playing = false; at = Math.min(a, end()); u = b; name(); paint(); tell(); };
+})();
