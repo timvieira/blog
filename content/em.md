@@ -145,6 +145,10 @@ everything else stays the same.[/ref]
 
 <div id="cap-figure"></div>
 
+The model is bootstrapping: it learns partly from its own predictions.  Each time it predicts
+that the capped runs take longer, the average goes up, so the next predictions are longer
+still.  This doesn't run away, because the runs that finished hold it back.
+
 In this case, we can work out where EM ends up.  If we use the average instead of a
 sample, each run that timed out is filled in with $c + \mu$.[ref]Filling in the average is exact
 here because $\log p_\theta(x)$ is linear in $x$.  In general, it's not enough: the M step needs

@@ -20,7 +20,7 @@ const HTML = String.raw`
 `;
 root.innerHTML = HTML; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 // The page's own math first (it loads what \\boldsymbol needs), then ours.
-{ let n = 0; const t = setInterval(() => { if (document.querySelector('.entry-content > p mjx-container')) { clearInterval(t); MathJax.typesetPromise([root]); } else if (++n > 200) clearInterval(t); }, 100); }
+{ let n = 0; const t = setInterval(() => { if (document.querySelector('.entry-content > p mjx-container')) { clearInterval(t); MathJax.typesetPromise([...document.querySelectorAll('#em-figure, #cap-figure, #star-figure')]); } else if (++n > 200) clearInterval(t); }, 100); }
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = '#d4261c', B = '#0d4f9e', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -171,16 +171,18 @@ if (location.hash === '#em-debug') EMFigure.star.goto = (a, b) => { playing = fa
 })();
 
 // The third one, which comes first in the post: running times with a time limit. Each lane is a run. The blue ones finished. The red ones were
-// stopped at the limit, so the E step has them run on to a finishing time, and the M step moves the flag to the average.
+// stopped at the limit, so in the E step the model, the curve below, predicts
+// finishing times for them, and in the M step it is refitted to all the times, its own predictions included. The flag is its mean.
 (() => {
 const root = document.getElementById('cap-figure'); if (!root || !window.EMFigure) return;
 const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', LANE = '#dccaa2';
 document.head.append(Object.assign(document.createElement('style'), { textContent: `
-#cap-figure{margin:2em 0 2.2em;clear:both}
+#cap-figure{margin:2em 0 2.2em;clear:both}#cap-figure .em-stage{height:500px}#cap-figure .em-say{min-height:4.5em}
+@media(max-width:735px){#cap-figure .em-stage{height:460px}}
 [data-cap]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-cap].on{background-size:100% 42%}` }));
 root.innerHTML = String.raw`
-<div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Then the red ones run on past the gate to an imputed finishing time, and a flag moves to the average of all the finishing times, again and again."></canvas></div>
-<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. The flag is the average if we pretend that they finished right there.</span><span data-k="e-one">E step: sample a finishing time for each red run, somewhere past the limit.</span><span data-k="e-exact">E step: send each red run to its average finishing time, $c + \mu$.</span><span data-k="m">M step: move the flag to the average of all the finishing times.</span><span data-k="d-one">With one sample per run, the flag keeps jittering around the dashed line, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Below them is the model, a curve. Its tail past the gate predicts finishing times for the red ones, who run on to them. Then all the times drop into the model and it stretches to fit them, again and again."></canvas></div>
+<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m">M step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">With one sample per run, the flag keeps jittering around the dashed line, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
@@ -194,7 +196,7 @@ EMFigure.cap = { race, answer, simulate, CAP };
 // ---------- playing ----------
 let data, seed, run, mu0, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '', w = 0, h = 0;
 const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', turn = () => at + 1 >> 1;
-const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 1.7 : 1.1) / (stepping || turn() < 3 ? 1 : turn() < 6 ? 1.6 : 2.6);
+const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 2.4 : 2.2) / (stepping || turn() < 3 ? 1 : turn() < 6 ? 1.6 : 2.6);
 const restart = () => { run = simulate(data, mode, seed + 7); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; data = race(s); mu0 = mean(data.map(t => t ?? CAP)); goal = answer(data); restart(); };
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-cap]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
 function tell() { const ph = phase(), k = ph === 'e' ? 'e-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.cap === ph && (ph !== 'e' || mode === 'one'))); }
@@ -211,19 +213,26 @@ root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.da
 // ---------- drawing ----------
 const X = t => 14 + Math.min(t, MAX) / MAX * (w - 32);
 function paint() {
-  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), top = 34, G = h - 48, row = (G - top - 8) / RUNS, S = clamp(row * .62, 11, 14.5), was = k => k <= 0 ? mu0 : run[k - 1].mu;
-  const go = ph === 'm' ? ease(clamp(u / .8, 0, 1)) : 1, mu = ph === 'start' ? mu0 : ph === 'e' ? was(t - 1) : mix(was(t - 1), was(t), go), Y0 = i => top + (i + 1) * row;
-  for (let i = 0; i < RUNS; i++) { c.fillStyle = LANE; c.fillRect(X(0), Y0(i) - .5, w - 18 - X(0), 1.2); } c.fillStyle = K; c.fillRect(X(0) - 1, G, w - 17 - X(0), 2.5);
-  c.setLineDash([4, 5]); c.lineWidth = 1.5; c.strokeStyle = K; c.beginPath(); c.moveTo(X(goal), top - 4); c.lineTo(X(goal), h - 6); c.stroke(); c.setLineDash([]);
-  c.fillRect(X(CAP) + S * .62, top - 8, 4, G - top + 8); c.font = "15px 'Libre Caslon Text', Georgia, serif"; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('time limit', X(CAP) + S * .62 - 1, top - 15);
-  // the flag, and where it has been
-  const last_ = ph === 'start' ? 0 : ph === 'e' ? t - 1 : t; c.fillStyle = Y; for (let k = 0; k < last_; k++) { c.beginPath(); c.arc(X(was(k)), h - 8, 2.6, 0, 7); c.fill(); }
-  if (ph !== 'start' || u > .82) { const x = X(mu), big = 26, moving = ph === 'm' && go < 1 && Math.abs(was(t) - was(t - 1)) > .01, dir = Math.sign(was(t) - was(t - 1)); c.fillStyle = K; c.fillRect(x - 1.2, top - 2, 2.4, h - top - 12); c.beginPath(); c.moveTo(x, top - 2); c.lineTo(x + 26, top + 7); c.lineTo(x, top + 16); c.closePath(); c.fillStyle = Y; c.fill(); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke();
-    critter(c, x, h - 14, big, { f: null, c: Y, walk: moving ? x * .5 : 0, look: [moving ? dir : 0, moving ? 0 : -1], glad: ph === 'done' && mode === 'exact' }); }
+  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), top = 30, base = h - 40, G = base - clamp(h * .27, 118, 138), row = (G - top) / RUNS, S = clamp(row * .7, 11, 14), was = k => k <= 0 ? mu0 : run[k - 1].mu;
+  const go = ph === 'm' ? ease(clamp((u - .42) / .45, 0, 1)) : 1, mu = ph === 'start' ? mu0 : ph === 'e' ? was(t - 1) : mix(was(t - 1), was(t), go), Y0 = i => top + (i + 1) * row, grow = ph === 'start' ? ease(clamp((u - .8) / .17, 0, 1)) : 1;
+  for (let i = 0; i < RUNS; i++) { c.fillStyle = LANE; c.fillRect(X(0), Y0(i) - .5, w - 18 - X(0), 1.2); }
+  // the model: its density, and the tail past the limit, which makes the predictions. Behind it, what it used to be
+  const A = (base - G - 16) * .66, D = (x, m) => base - Math.min(A / m, base - G - 12) * Math.exp(-x / m) * (m === mu ? grow : 1), curve = (m, a, b) => { for (let k = 0; k <= 60; k++) { const x = mix(a, b, k / 60); c[k ? 'lineTo' : 'moveTo'](X(x), D(x, m)); } }, area = (m, a, b, col, al) => { c.beginPath(); curve(m, a, b); c.lineTo(X(b), base); c.lineTo(X(a), base); c.closePath(); c.globalAlpha = al; c.fillStyle = col; c.fill(); c.globalAlpha = 1; };
+  const past = ph === 'start' ? 0 : ph === 'done' ? t : t - 1; c.lineWidth = 1; c.strokeStyle = '#c2aa76'; for (let k = 0, n = past + (ph === 'm' && go > 0 ? 1 : 0); k < n; k++) { if (k && k < n - 4) continue; c.beginPath(); curve(was(k), 0, MAX); c.stroke(); }
+  if (grow > 0) { area(mu, 0, CAP, B, .22); area(mu, CAP, MAX, R, ph === 'e' ? .55 : .3); c.beginPath(); curve(mu, 0, MAX); c.lineWidth = 2.5; c.strokeStyle = K; c.stroke(); }
+  c.fillStyle = K; c.fillRect(X(0) - 1, base, w - 17 - X(0), 2.5);
+  c.setLineDash([4, 5]); c.lineWidth = 1.5; c.strokeStyle = K; c.beginPath(); c.moveTo(X(goal), top - 4); c.lineTo(X(goal), h - 4); c.stroke(); c.setLineDash([]);
+  c.fillRect(X(CAP) - 1.5, top - 8, 3.5, base - top + 8); c.font = "15px 'Libre Caslon Text', Georgia, serif"; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('time limit', X(CAP) - 2, top - 14);
+  // predictions come up out of the tail; then every finishing time drops into the model
+  const full = ph === 'start' ? null : run[t - 1].full; if (ph === 'e') data.forEach((d, i) => { if (d !== null) return; const k = ease(clamp((u - .02 * i) / .3, 0, 1)), x = full[i], y0 = D(x, mu), y = mix(y0, Y0(i) - S * .5, k); if (k <= 0) return; c.beginPath(); c.moveTo(X(x), y0); c.lineTo(X(x), y); c.lineWidth = 1.3; c.strokeStyle = R; c.stroke(); c.fillStyle = R; c.beginPath(); c.arc(X(x), y, 3, 0, 7); c.fill(); });
+  if (ph === 'm') data.forEach((d, i) => { const k = clamp((u - .012 * i) / .3, 0, 1); if (k <= 0 || go >= 1) return; c.fillStyle = d === null ? R : B; c.beginPath(); c.arc(X(full[i]), mix(Y0(i) - S * .5, base - 4, k * k), 3.6 * (1 - go * .99), 0, 7); c.fill(); c.lineWidth = 1; c.strokeStyle = K; c.stroke(); });
+  // the flag is the model's mean
+  if (grow > 0) { const x = X(mu), big = 24, step = was(t) - was(t - 1), moving = ph === 'm' && go > 0 && go < 1 && Math.abs(step) > .01, pole = base - 62; c.fillStyle = K; c.fillRect(x - 1.2, pole, 2.4, base - pole + 14); c.beginPath(); c.moveTo(x, pole); c.lineTo(x + 24, pole + 8); c.lineTo(x, pole + 16); c.closePath(); c.fillStyle = Y; c.fill(); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke();
+    critter(c, x, h - 4, big, { f: null, c: Y, walk: moving ? x * .5 : 0, look: [moving ? Math.sign(step) : 0, moving ? 0 : -1], glad: ph === 'done' && mode === 'exact' }); }
   // the runs
-  data.forEach((d, i) => { const done = d !== null, lim = d ?? CAP; let x = lim, walk = 0, glad = done, hop = 0;
-    if (ph === 'start') { const s = u * 1.35 * CAP; x = Math.min(s, lim); if (s < lim) { walk = s * 60 + i; glad = false; } else if (!done) { const k = (s - lim) / .12; if (k < 1) x -= Math.sin(k * Math.PI) * .07; } }
-    else if (!done) { const from = t > 1 ? run[t - 2].full[i] : CAP, to = run[t - 1].full[i]; if (ph === 'e') { const k = ease(clamp((u - .012 * i) / .8, 0, 1)); x = mix(from, to, k); if (k > 0 && k < 1) walk = X(x) * .5 + i; if (t === 1) { const f = clamp((X(x) - X(CAP)) / (S * 2.2), 0, 1); hop = Math.sin(f * Math.PI) * S * .9; } } else x = to; }
+  data.forEach((d, i) => { const done = d !== null, lim = d ?? CAP, gate = CAP - (S * .62) / (w - 32) * MAX; let x = done ? lim : gate, walk = 0, glad = done, hop = 0;
+    if (ph === 'start') { const s = u * 1.3 * CAP; if (s < x) { x = s; walk = s * 60 + i; glad = false; } else if (!done) { const k = (s - x) / .12; if (k < 1) x -= Math.sin(k * Math.PI) * .07; } }
+    else if (!done) { const from = t > 1 ? run[t - 2].full[i] : gate, to = full[i]; if (ph === 'e') { const k = ease(clamp((u - .3 - .012 * i) / .5, 0, 1)); x = mix(from, to, k); if (k > 0 && k < 1) walk = X(x) * .5 + i; if (t === 1) { const q = clamp((X(x) - X(gate)) / (S * 2.2), 0, 1); hop = Math.sin(q * Math.PI) * S * .8; } } else x = to; }
     critter(c, X(x), Y0(i) - hop, S, { f: null, c: done ? B : R, walk, look: [1, 0], glad }); });
 }
 new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); paint(); }).observe(stage);
