@@ -6,7 +6,6 @@ ai: true
 tags: machine-learning, statistics, rant
 
 $$
-\newcommand{\ind}[1]{\boldsymbol{1}\left[ #1 \right]}
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
 $$
 
@@ -29,43 +28,45 @@ simple, but poorly explained in my opinion:
 
 EM is an algorithm for maximum-likelihood estimation when we have "incomplete
 observations."  There is an underlying i.i.d. process $\{ X_i \}_{i=1}^n$, which
-we do not get to fully observe.  Instead, for each $i$ we observe only that some
-constraint holds: $g_i(X_i) = 1$, where $g_i\colon \mathrm{domain}(X) \to \{0,1\}$
-is a known function.  The constraint tells us something about $X_i$ without
-pinning it down exactly.
-
+we do not get to fully observe.  Instead, for each $i$ we observe $Y_i = f(X_i)$, where $f$
+is a known function that may throw information away.  Seeing that $Y_i = y_i$ tells us
+something about $X_i$ without pinning it down exactly: it's one of the $x$ for which
+$f(x) = y_i$.
 
 Consider the following examples:
 
-1. Complete observation: $g_i(X_i) = \ind{X_i = x_i}$ where $\ind{\cdot}$ is the
-   indicator function.
+1. **Complete observations:** $f(x) = x$ throws nothing away.
 
-2. Incomplete, interval observation: $g_i(X_i) = \ind{a_i \le X_i < b_i}$ for some
-   constants $a_i < b_i$.  We recover the complete case as $a_i$ approaches $b_i$
-   for all $i$.[ref]Interval observations are used in estimation for censored
-     observations.[/ref]
+2. **A time limit:** we stop at time $c$, so $f(x) = \min(x, c)$.  If we see $c$, all we know is
+   that $X_i \ge c$.
 
-3. Incomplete, subset observations: we could observe non-empty subsets,
-   $\mathcal{X}_i$, of $X$'s domain, $g_i(X_i) = \ind{X_i \in \mathcal{X}_i}$.
+3. **Rounding:** $f$ tells us only which interval $X_i$ is in, $a_i \le X_i \lt b_i$.
 
-4. Incomplete, function observation: $g_i(X_i) = \ind{y_i = f(X_i)}$ for a function $f$ that is not necessarily invertible.
-   For example, $X_i$ is a parse tree and we observe only its sentence, $y_i$.  EM for
+4. **Clustering:** $X_i$ is a point and the cluster that it came from, and $f$ throws away the cluster.
+
+5. **Parsing:** $X_i$ is a parse tree, and $f$ keeps only its sentence.  EM for
    context-free grammars is the inside-outside algorithm.
 
+If the observations are noisy, make the noise part of $X_i$.  In general, $X_i$ should include everything that
+affects what we get to see.[ref]It's tempting to say that we just learn that $X_i$ is in some
+set, but it matters how the set was picked.  In the [Monty Hall problem](https://en.wikipedia.org/wiki/Monty_Hall_problem), you pick door 1, and the host
+opens door 3 to show that the prize isn't there.  If all you learned is that the prize is behind door 1 or
+door 2, it would be 50/50.  But the host knows where the prize is, and he never opens your door.  So $X_i$ has to be
+the prize's door *and* the door that he opens, and $f$ throws away the first one.  Then the prize is behind door 2
+with probability 2/3 (if he picks at random when he has a choice).  When you can safely ignore how the set was picked, the data are called *coarsened at random*
+([Heitjan & Rubin, 1991](https://doi.org/10.1214/aos/1176348396)).[/ref]
 
-There are many possible forms of incomplete observation (i.e., families of $g$
-functions), and each brings its own implementation details.  For example, to
-handle intervals we
-can use the cumulative distribution function, $F(\cdot; \theta)$, $p(a_i \le X <
-b_i) = F(b_i; \theta) - F(a_i; \theta)$.[ref]To support $a_i = b_i$,
-you swap in the pdf via a piecewise function when $a_i = b_i$ happens to be observed.[/ref]
+Each $f$ brings its own implementation details.  For example, to handle intervals we
+can use the cumulative distribution function, $F(\cdot; \theta)$, $p_\theta(a_i \le X_i \lt
+b_i) = F(b_i; \theta) - F(a_i; \theta)$.
 The same difference, along with the inverse of $F$, lets us [sample from the interval](/blog/generating-truncated-random-variates/).
 
-
-The obvious thing to optimize is the **incomplete log-likelihood**
+The obvious thing to optimize is the **incomplete log-likelihood**[ref]When $Y_i$ is continuous, $p_\theta(Y_i = y_i)$ is a density.
+With a time limit, it's a bit of both: a density for the runs that finished, and a probability for those that didn't.  If $X_i$
+is continuous, the sum may be an integral.[/ref]
 $$
-\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log p_\theta( g_i(X_i) = 1 ) = \sum_{i=1}^n
-\log \sum_{x \in \mathcal{X} } p_\theta(x) g_i(x)
+\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log p_\theta( Y_i = y_i ) = \sum_{i=1}^n
+\log \sum_{x \colon f(x) = y_i} p_\theta(x)
 $$
 
 We can often optimize $\mathcal{L}$ directly with gradient-based methods.
@@ -102,8 +103,8 @@ MCEM iteratively fills in (**imputes**) the missing data by sampling completions
 from the current model $\theta$.
 
 - **E-step:** Sample a completion for each $i$:
-  $\widehat{x}_i \sim p_{\theta}(\cdot \mid g_i(X_i) = 1)$.
-  This gives us a "complete" dataset that satisfies the observed constraints.
+  $\widehat{x}_i \sim p_{\theta}(\cdot \mid Y_i = y_i)$.
+  This gives us a "complete" dataset that agrees with everything we observed.
 
 - **M-step:** Compute the MLE of $\theta$ on the completed dataset
   $\{ \widehat{x}_i \}_{i=1}^n$.[ref]I'm using MCEM as a way to think about EM, not
@@ -117,7 +118,7 @@ from the current model $\theta$.
     ([Delyon et al., 1999](https://doi.org/10.1214/aos/1018031103)), which is what the
     animations below do so that they settle down.[/ref]
 
-Note that sampling from $p_{\theta}(\cdot \mid g_i(X_i) = 1)$ is not
+Note that sampling from $p_{\theta}(\cdot \mid Y_i = y_i)$ is not
 necessarily easy&mdash;it requires sampling from the posterior under the current
 model, which is often the hard part of EM regardless of the variant.  The point
 of MCEM is not that it is easier to *implement*, but that it is easier to *think
@@ -130,8 +131,8 @@ fit) from the mathematical machinery.
 
 Suppose we want to know the average running time of an algorithm, but we stop each run at
 a time limit, $c$.  Here, $X_i$ is how long run $i$ would have taken.  If the run finishes,
-we observe $X_i$ completely.  If it doesn't, we know only that $X_i > c$, which is an interval
-observation with $a_i = c$ and $b_i = \infty$.  What should we do with the runs that timed
+we observe $X_i$ completely.  If it doesn't, we know only that $X_i \ge c$.  That is, we observe
+$Y_i = \min(X_i, c)$.  What should we do with the runs that timed
 out?  Throwing them away underestimates the average, and so does pretending that they
 finished at $c$.
 
@@ -214,12 +215,12 @@ MCEM.
 Suppose each $X_i$ is a pair: a color, which is red with probability $\pi$ and blue
 otherwise, and a position, drawn from $\mathcal{N}(\mu_{\text{red}}, 1)$ or
 $\mathcal{N}(\mu_{\text{blue}}, 1)$ depending on the color.  We observe only the
-position $v_i$, so this is a function observation: $f$ throws away the color.  The
+position, $y_i$: $f$ throws away the color.  The
 parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
 
 - **E-step:** <span data-em="e">Sample a color for each point</span>, which is red with probability
   $$
-  \frac{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1)}{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1) + (1-\pi) \, \mathcal{N}(v_i; \mu_{\text{blue}}, 1)}
+  \frac{\pi \, \mathcal{N}(y_i; \mu_{\text{red}}, 1)}{\pi \, \mathcal{N}(y_i; \mu_{\text{red}}, 1) + (1-\pi) \, \mathcal{N}(y_i; \mu_{\text{blue}}, 1)}
   $$
 
 - **M-step:** <span data-em="m">Fit the model to the colored points</span>: $\mu_{\text{red}}$ is the average position of
@@ -236,16 +237,15 @@ We could take more than one sample per $i$ in the E-step.  If we took
 infinitely many samples, we would recover what traditional EM does.  In particular,
 traditional EM uses the complete distribution, $q_i$, when it is tractable to do
 so.  In other words, rather than sampling from $p_{\theta}(\cdot \mid
-g_i(X_i) = 1)$, we use the distribution directly in the M-step to reduce the approximation error.
+Y_i = y_i)$, we use the distribution directly in the M-step to reduce the approximation error.
 
 Using the full distribution introduces some ugly notation that hides the signal.
 It also requires extending the M-step to compute expectations over complete
 datasets, rather than just fitting a single dataset:
 $$
-\theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{x \sim q_i}\left[ \log p_{\theta'}(x) \right],
-\qquad q_i(x) \defeq p_\theta(x \mid g_i(X_i) = 1)
+\theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{X \sim q_i}\left[ \log p_{\theta'}(X) \right]
 $$
-This is just MLE with fractional counts.  In the mixture example, a point that is red with
+where $q_i(x) \defeq p_\theta(x \mid Y_i = y_i)$.  This is just MLE with fractional counts.  In the mixture example, a point that is red with
 probability $0.7$ counts as $0.7$ of a red point and $0.3$ of a blue one.  Leveraging the distribution
 is generally an efficiency win (no sampling error, no need for many samples), so
 it is worth doing when tractable.  But the conceptual content is the same: EM is
@@ -267,11 +267,12 @@ so it tries each question once.  If that fails, it tries again with the correct 
 hint, which is not a sample from the posterior.  Questions that it still gets wrong are left
 out of that round.  Each round fine-tunes the original model, rather than the latest
 one.[/ref]  In this case, $X_i$ is a
-rationale followed by an answer to question $i$, and $g_i$ checks whether the answer is
-correct; there may be more than one correct answer, and many ways to reach each one.  (Everything is conditioned on the question, which I'll leave implicit.)
+rationale followed by an answer to question $i$, and $f_i$ throws away everything except whether the answer is
+correct: $Y_i = f_i(X_i)$ is $1$ if it is, and $0$ if it isn't.  There may be more than one correct answer, and many ways to reach each one.
+We want correct answers, so we fit the model as if we had observed $Y_i = 1$ for every question.  (Everything is conditioned on the question, which I'll leave implicit.)
 
 - **E-step:** <span data-star="e">Sample rationales, and keep those that reach a correct answer</span>.  This is
-  rejection sampling from $p_\theta(\cdot \mid g_i(X_i) = 1)$.
+  rejection sampling from $p_\theta(\cdot \mid Y_i = 1)$.
 
 - **M-step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
   don't solve it optimally.
@@ -281,7 +282,7 @@ correct; there may be more than one correct answer, and many ways to reach each 
 This is also reinforcement learning with a reward of $1$ for a correct answer and $0$
 otherwise:
 $$
-\nabla_\theta \log p_\theta(g_i(X_i) = 1) = \frac{\mathbb{E}_{x \sim p_\theta}\left[ g_i(x) \, \nabla_\theta \log p_\theta(x) \right]}{p_\theta(g_i(X_i) = 1)}
+\nabla_\theta \log p_\theta(Y_i = 1) = \frac{\mathbb{E}_{X \sim p_\theta}\left[ f_i(X) \, \nabla_\theta \log p_\theta(X) \right]}{p_\theta(Y_i = 1)}
 $$
 The numerator is the policy gradient, and the denominator is the probability of answering
 correctly.  So EM maximizes the *log* of the success probability, which puts more weight on
