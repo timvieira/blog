@@ -136,75 +136,75 @@ fit) from the mathematical machinery.
 
 ## Example: running times with a time limit
 
-Suppose we want to know the average running time of an algorithm, but we stop each run at
-a time limit, $c$.  Here, $X_i$ is how long run $i$ would have taken.  If the run finishes,
-we observe $X_i$ completely.  If it doesn't, we know only that $X_i \ge c$.  That is, we observe
-$Y_i = \min(X_i, c)$.  What should we do with the runs that timed
-out?  Throwing them away underestimates the average, and so does pretending that they
-finished at $c$.
+How long does an algorithm take on average, if we stop each run at a time limit, $c$?  Here, $X_i$ is how long run $i$
+would have taken, and we observe $Y_i = \min(X_i, c)$.  Throwing away the runs that timed out underestimates the
+average, and so does pretending that they finished at $c$.
 
-To keep it simple, suppose that running times are exponentially distributed with mean $\mu$,
-so $\theta = \mu$.  (We'll try another distribution [below](#the-model-matters).)
+Suppose that running times are exponentially distributed with mean $\mu$, so $\theta = \mu$.
 
 - **E-step:** <span data-cap="e">Sample a finishing time for each run that timed out</span>, given that it takes longer
-  than $c$.  The exponential distribution is memoryless, so this is just $c$ plus a fresh
-  sample with mean $\mu$.
+  than $c$.[ref]The exponential distribution is memoryless, so this is just $c$ plus a fresh
+  sample with mean $\mu$.[/ref]
 
 - **M-step:** <span data-cap="m">Set $\mu$ to the average of all the finishing times</span>, observed and imputed.
 
 <div id="cap-figure"></div>
 
-The model is bootstrapping: it learns partly from its own predictions.  Each time it predicts
-that the capped runs take longer, the average goes up, so the next predictions are longer
-still.  This doesn't run away, because the runs that finished hold it back.
+The model is bootstrapping: it learns partly from its own predictions.  Longer predictions raise the average, which makes the next
+predictions longer still.  This doesn't run away, because the runs that finished hold it back.
 
-In this case, we can work out where EM ends up.  If we use the average instead of a
-sample, each run that timed out is filled in with $c + \mu$.  The estimate
+<details class="derivation" markdown="1">
+<summary>Where does it end up?</summary>
+
+If we use the average instead of a sample, each run that timed out is filled in with $c + \mu$.  The estimate
 stops changing when $\mu$ is the average of the filled-in data, and solving for $\mu$ gives
 $$
 \mu = \frac{\text{total time spent running}}{\text{number of runs that finished}}
 $$
 The runs that timed out count toward the time, but not toward the number of runs.
+</details>
 
 ### The model matters
 
-Nobody saw what happens after the time limit.  Everything that we say about it comes from the
-model, so it matters which one we pick.  Real running times often have a longer tail than an
-exponential, e.g., $\log X_i$ might be Gaussian, which makes $X_i$ **log-normal**.  Switch the
-model under [the race](#cap-figure) from <a href="#cap-figure" data-model="expo">exponential</a> to
-<a href="#cap-figure" data-model="logn">log-normal</a>: the runs are the same, but the predictions change, and so does the average.
+Nobody saw what happens after the time limit, so everything that we say about it comes from the model.
+Switch it from <a href="#cap-figure" data-model="expo">exponential</a> to
+<a href="#cap-figure" data-model="logn">log-normal</a>: same runs, different predictions, different average.
 
-The exponential has one parameter, its average $\mu$, so its spread is always tied to its average.  The log-normal has two,
-$\theta = (\mu, s)$, where $s$ is the standard deviation of $\log X_i$.  It can change its shape as well as
-its average, so the finished runs get to say something about how long the tail is.
+Here's what the two say about 200,000 simulated runs with a limit of $1.5$.  The runs are actually log-normal.
 
-The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$.  The
-M-step fits a Gaussian to the logs of the finishing times, with mean $m$ and standard deviation $s$, which makes the
-average $\mu = e^{m + s^2/2}$.  There's no formula for where it ends
-up this time, so we really do need to iterate.
-
-Here's what the two models say about 200,000 simulated runs.  They're actually log-normal, and 34% of them timed
-out, at $c = 1.5$.
-
-| | Finish by $c$ | Average time | Take longer than 10 |
+| | Finish by $1.5$ | Average time | Take longer than 10 |
 |---|---:|---:|---:|
 | Exponential | 64% | 1.47 | 0.1% |
 | Log-normal | 66% | 1.65 | 1.1% |
 | **The truth** | 66% | 1.65 | 1.1% |
 
 They nearly agree about what we can see, and they disagree by a factor of nine about what we can't.  EM
-can't tell you which one is right.  It finds the best version of the model that you gave it, and then that
-model fills in the rest.  To check the model past the limit, you have to let some runs go past the limit.
+can't tell you which one is right.  For that, you have to let some runs go past the limit.
+
+<details class="derivation" markdown="1">
+<summary>How do we fit the log-normal?</summary>
+
+$X_i$ is log-normal if $\log X_i$ is Gaussian.  It has two parameters, $\theta = (\mu, s)$: its average, and the standard deviation of $\log X_i$.
+The exponential's spread is tied to its average, but the log-normal can change its shape too, so the
+finished runs get to say something about how long the tail is.
+
+The E-step samples from the new model's tail beyond $c$.  The M-step fits a Gaussian to the logs of the finishing times, with
+mean $m$ and standard deviation $s$, which makes the average $\mu = e^{m + s^2/2}$.  There's no formula for where it ends
+up this time, so we really do need to iterate.
+</details>
 
 ### Don't just fill in the average
 
-With the exponential, filling in the average gave us exact EM.  That's a lucky accident.  It works
-because $\log p_\theta(x)$ is linear in $x$.  In general, the M-step needs the average of
-$\log p_\theta(x)$, which is not $\log p_\theta$ of the average.  For the log-normal, that means the averages of $\log x$ *and*
-$(\log x)^2$, given that $x > c$.
+Why sample, when we could fill in our best guess for each run?  For the exponential, filling in the average works, but
+that's a lucky accident.  For the log-normal, it gives $1.98$ instead of $1.65$, and with a shorter limit it can run off to infinity.
+Sampling just works, and we didn't have to think about it.  That's why I like to think of EM as MCEM.
 
-If you fill in a single best guess instead, you're claiming to know exactly how long each run
-would have taken, and the estimate goes wrong:
+<details class="derivation" markdown="1">
+<summary>What goes wrong?</summary>
+
+If you fill in a single guess, you're claiming to know exactly how long each run would have taken.  The M-step
+needs the average of $\log p_\theta(x)$, which is not $\log p_\theta$ of the average, unless $\log p_\theta(x)$ is linear in $x$, as it is for the
+exponential.  For the log-normal, we need the averages of $\log x$ *and* $(\log x)^2$, given that $x > c$.  On the same 200,000 runs:
 
 | What the E-step fills in | Average time |
 |---|---:|
@@ -213,9 +213,8 @@ would have taken, and the estimate goes wrong:
 | **a sample** | 1.65 |
 | **the whole distribution** (exact EM) | 1.65 |
 
-The first one can even run away.  If we lower the limit to $c = 1$, so that half of the runs time
-out, its estimate goes to infinity.  Sampling just works, and we didn't have to think about it.  That's why I like to think of EM as
-MCEM.
+If we lower the limit to $c = 1$, so that half of the runs time out, the first estimate goes to infinity.
+</details>
 
 ## Example: a mixture of two Gaussians
 
