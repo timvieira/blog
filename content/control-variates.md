@@ -918,8 +918,15 @@ If $p_{\text{ref}}$ is good, the luck cancels, and what's left on average is wha
 for points that are "learnable, worth learning, and not yet learnt". Rho-1 ([Lin et al., 2024](https://arxiv.org/abs/2404.07965)) also uses a reference model, to score one token at a time. Others predict
 quality directly from the text. FineWeb-Edu ([Penedo et al., 2024](https://arxiv.org/abs/2406.17557)) uses a linear regression on a document's embedding, just like our [probe](#find-good-groups).
 
-**It isn't a control variate, though.** The reference model doesn't depend on $\theta$, so subtracting its loss doesn't change the gradient at all. It only helps you choose the data, and
-that changes the question: you're now learning from a different distribution. A baseline reduces the noise and leaves the target alone. A filter moves the target, so you'd better like where it's going.
+**Topics and quality.** The [Marin project](https://marin.community/blog/2026/09/11/marin-data-pipeline-overview/) has a nice explanation of how they do this in the open. They embed every document, cluster the embeddings into 40 topics, and give each
+document one of five grades for quality. That makes 200 groups. Then, they don't guess which groups are good. They train hundreds of small models on different mixtures of the groups,
+and fit a regression that predicts how well a model does from its mixture. Filtering is the special case where a group gets a weight of zero.
+
+So it's groups and regression again, but this time, they *want* the slopes. That's when you have to worry about [interpreting them](#dont-interpret-the-slope), and they do: they point out that a group's correlation
+with performance isn't its isolated effect, because the weights sum to one. If you use more of one group, you use less of the others.
+
+**None of this is a control variate, though.** The reference model doesn't depend on $\theta$, so subtracting its loss doesn't change the gradient at all. It only helps you choose the data. So do the groups. And choosing the data
+changes the question: you're now learning from a different distribution. A baseline reduces the noise and leaves the target alone. A filter moves the target, so you'd better like where it's going.
 The impossible tasks are the exception. Their expected gradient is zero, so if you're sure that a task is impossible, you can throw it out and lose nothing.
 
 ## You've seen this before
