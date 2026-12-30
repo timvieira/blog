@@ -9,9 +9,11 @@ $$
 \newcommand{\Var}{\mathrm{Var}}
 \newcommand{\Cov}{\mathrm{Cov}}
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
+\newcommand{\simiid}[0]{\overset{\tiny\text{i.i.d.}}{\sim}}
+\newcommand{\muhat}[1]{\widehat{\mu}_{\text{#1}}}
 $$
 
-Let $X$ be a random variable. We want to estimate $\mu \defeq \E[f(X)]$ by sampling, and there is some
+Let $X \sim p$. We want to estimate $\mu \defeq \E[f(X)]$ by sampling, and there is some
 other function $g$ for which we already know $\E[g(X)]$. Say it's zero.[ref]If it's known but isn't zero, use
 $g(X) - \E[g(X)]$ instead.[/ref] Throughout, capital letters are random, and $f$ and $g$ are ordinary
 functions, so $f(X)$ and $g(X)$ are random variables.
@@ -31,27 +33,33 @@ up to several control variates at once, and take a serious look at luck in reinf
 
 ## The regression
 
-Let $X_1, \ldots, X_n$ be independent copies of $X$, and write the sample averages as
+Let $X_1, \ldots, X_n \simiid p$. The Monte Carlo estimator of $\mu$ is the sample average of $f$, and we can
+compute the sample average of $g$, too:
 
 $$
-\bar{f} \defeq \frac{1}{n} \sum_{i=1}^n f(X_i)
-\qquad
-\bar{g} \defeq \frac{1}{n} \sum_{i=1}^n g(X_i)
+\begin{aligned}
+\muhat{MC} \defeq \bar{f} &\defeq \frac{1}{n} \sum_{i=1}^n f(X_i) \\
+\bar{g} &\defeq \frac{1}{n} \sum_{i=1}^n g(X_i)
+\end{aligned}
 $$
 
-Plain Monte Carlo reports $\bar{f}$. Instead, plot the points $(g(X_i), f(X_i))$ and fit a line by least squares:
+Plot the points $(g(X_i), f(X_i))$, and fit a line by least squares:
 
 $$
 (\widehat{\alpha}, \widehat{\lambda}) \defeq \underset{\alpha, \lambda}{\operatorname{argmin}} \sum_{i=1}^n \big( f(X_i) - \alpha - \lambda \, g(X_i) \big)^2
 $$
 
-**The intercept is your estimate of $\mu$.** The line passes through
-$(\bar{g}, \bar{f})$, where your sample landed. We follow it back to zero on the horizontal axis, because $\E[\bar{g}] = 0$:
+The solution is
 
 $$
-\widehat{\alpha} = \bar{f} - \widehat{\lambda} \, \bar{g}
+\begin{aligned}
+\widehat{\lambda} &= \frac{\sum_{i=1}^n \big(f(X_i) - \bar{f}\big) \big(g(X_i) - \bar{g}\big)}{\sum_{i=1}^n \big(g(X_i) - \bar{g}\big)^2} \\[4pt]
+\widehat{\alpha} &= \bar{f} - \widehat{\lambda} \, \bar{g}
+\end{aligned}
 $$
 
+**The intercept is your estimate of $\mu$**: $\muhat{CV} \defeq \widehat{\alpha}$. The line passes through
+$(\bar{g}, \bar{f})$, where your sample landed. We follow it back to zero on the horizontal axis, because $\E[\bar{g}] = 0$.
 The slope says how much bad luck in $f$ comes with each unit of bad luck in $g$.
 
 **Example.** Let $U$ be uniform on $[0,1]$. Let's estimate $\E[e^U] = e - 1 \approx 1.718$, so $f(u) = e^u$, using
@@ -72,10 +80,18 @@ Carlo's. We'd need about 6,000 samples to do as well without $g$.
 
 ## The geometry
 
-Why is regression the right thing to do? For any fixed $\lambda$, the random variable
-$f(X) - \lambda \, g(X)$ has mean $\mu$, because we subtracted something with mean zero. So
-there's a whole line of unbiased estimators, and we want the one with the least
-variance.
+Why is regression the right thing to do? For any fixed $\lambda \in \mathbb{R}$, consider the estimator
+
+$$
+\widehat{\mu}_\lambda \defeq \bar{f} - \lambda \, \bar{g} = \frac{1}{n} \sum_{i=1}^n \big( f(X_i) - \lambda \, g(X_i) \big)
+$$
+
+It's unbiased, because $\E[\widehat{\mu}_\lambda] = \mu - \lambda \, \E[g(X)] = \mu$. So
+there's a whole line of unbiased estimators, and $\lambda = 0$ is plain Monte Carlo. We want the one with the least variance:
+
+$$
+\Var[\widehat{\mu}_\lambda] = \tfrac{1}{n} \Var[f(X) - \lambda \, g(X)]
+$$
 
 Now, picture the random variables $f(X) - \mu$ and $g(X)$ as arrows, with covariance as the inner product. Then,
 
@@ -139,27 +155,95 @@ $$
 \end{aligned}
 $$
 
+<details class="derivation" markdown="1">
+<summary>Derivation without the picture</summary>
+
+Expand the variance, and complete the square in $\lambda$:
+
+$$
+\begin{aligned}
+&\Var[f(X) - \lambda \, g(X)] \\
+&= \Var[f(X)] - 2 \lambda \Cov[f(X), g(X)] \\
+&\quad + \lambda^2 \Var[g(X)] \\
+&= \Var[f(X)] - \frac{\Cov[f(X), g(X)]^2}{\Var[g(X)]} \\
+&\quad + \Var[g(X)] \left( \lambda - \frac{\Cov[f(X), g(X)]}{\Var[g(X)]} \right)^2
+\end{aligned}
+$$
+
+The last term is zero at $\lambda = \lambda^*$. The first two terms are $(1 - \rho^2) \, \Var[f(X)]$, because $\rho^2 = \frac{\Cov[f(X), g(X)]^2}{\Var[f(X)] \, \Var[g(X)]}$.
+
+</details>
+
 **How wrong the slope can be.** The picture is symmetric about the foot. Plain Monte
-Carlo sits at $\lambda = 0$, so we match it again at $2\lambda^*$. Anything strictly
-in between is an improvement. Anything outside is *worse than doing nothing*.
+Carlo sits at $\lambda = 0$, so we match it again at $2\lambda^*$. When $\lambda^* \neq 0$,
+
+$$
+\Var[\widehat{\mu}_\lambda] < \Var[\muhat{MC}]
+\iff
+|\lambda - \lambda^*| < |\lambda^*|
+$$
+
+So anything strictly between $0$ and $2\lambda^*$ is an improvement, and anything outside is *worse than doing nothing*.
 
 ## Where does the slope come from?
 
 We rarely know $\lambda^*$, so we estimate it. There are three ways to do so.
 
-1. **Use the same samples.** This is the regression above. It's slightly biased
-   because $\widehat{\lambda}$ and $\bar{g}$ come from the same samples, but the
-   bias shrinks like $1/n$, while the standard error shrinks like $1/\sqrt{n}$. It's
-   usually fine.
+**Use the same samples.** This is the regression, $\muhat{CV} = \bar{f} - \widehat{\lambda} \, \bar{g}$. It's slightly biased, because
+$\widehat{\lambda}$ and $\bar{g}$ come from the same samples:
 
-2. **Use a pilot sample.** Fit the slope on separate samples, then freeze it. The
-   estimate is unbiased no matter how bad the slope is, because the slope is
-   independent of $\bar{g}$. A bad pilot costs variance, never bias. The previous
-   section says how much: $\E[(\widehat{\lambda} - \lambda^*)^2] \, \Var[g(X)]$ per
-   sample.
+$$
+\E[\muhat{CV}] - \mu = -\E[\widehat{\lambda} \, \bar{g}] = -\Cov[\widehat{\lambda}, \bar{g}]
+$$
 
-3. **Split the samples.** Fit a slope on each half, use it on the *other* half, and
-   average the two estimates. It's unbiased, and no samples are wasted.
+Under mild conditions, the bias is $\mathcal{O}(1/n)$, while the standard error is $\mathcal{O}(1/\sqrt{n})$, so it's usually fine.
+
+**Use a pilot sample.** Fit the slope, $\widehat{\lambda}_{\text{pilot}}$, on separate samples, then freeze it:
+
+$$
+\muhat{pilot} \defeq \bar{f} - \widehat{\lambda}_{\text{pilot}} \, \bar{g}
+$$
+
+Since $\widehat{\lambda}_{\text{pilot}}$ is independent of $\bar{g}$, we have
+$\E[\widehat{\lambda}_{\text{pilot}} \, \bar{g}] = \E[\widehat{\lambda}_{\text{pilot}}] \, \E[\bar{g}] = 0$. So it's unbiased no matter how bad the slope is.
+A bad pilot costs variance, never bias:
+
+$$
+\begin{aligned}
+\Var[\muhat{pilot}]
+= &\tfrac{1}{n} (1 - \rho^2) \, \Var[f(X)] \\
+{}+{} &\tfrac{1}{n} \E\!\big[(\widehat{\lambda}_{\text{pilot}} - \lambda^*)^2\big] \, \Var[g(X)]
+\end{aligned}
+$$
+
+<details class="derivation" markdown="1">
+<summary>Derivation</summary>
+
+Use the law of total variance, conditioning on the pilot's slope:
+
+$$
+\begin{aligned}
+\Var[\muhat{pilot}]
+&= \E\!\Big[ \Var\!\big[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\big] \Big] \\
+&+ \Var\!\Big[ \E\!\big[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\big] \Big]
+\end{aligned}
+$$
+
+The second term is zero, because $\E[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}] = \mu$ for every slope. In the first,
+$\widehat{\lambda}_{\text{pilot}}$ is fixed, so the variance is the one we already worked out, with $\lambda = \widehat{\lambda}_{\text{pilot}}$.
+
+</details>
+
+**Split the samples.** Cut the samples into two halves, and fit a slope on each half. Use each slope on the *other* half, and average:
+
+$$
+\begin{aligned}
+\muhat{split} \defeq \tfrac{1}{2} \Big( &\bar{f}^{(1)} - \widehat{\lambda}^{(2)} \, \bar{g}^{(1)} \\
+{}+{} &\bar{f}^{(2)} - \widehat{\lambda}^{(1)} \, \bar{g}^{(2)} \Big)
+\end{aligned}
+$$
+
+Each half is unbiased, for the same reason as the pilot, and no samples are wasted.
 
 Unbiasedness matters most when many small-sample estimates get averaged together, as
 in stochastic gradient descent, because averaging removes variance but not bias.
@@ -217,8 +301,22 @@ the points fall.
 
 **$k_3$ is the tangent line.** The curve, $-\log(1 + g)$, has slope $-1$ at $g = 0$. A convex curve is never
 below its tangents, so when we slide points along the tangent to the vertical axis, they all land at zero or
-above. That's why **$k_3$ is never negative**. It's also the only slope that guarantees this for every $p$ and
+above. That's why **$k_3$ is never negative**: $-\log r + (r - 1) \ge 0$ for all $r > 0$. It's also the only slope that guarantees this for every $p$ and
 $q$: a line through the origin with any other slope cuts through the curve.
+
+<details class="derivation" markdown="1">
+<summary>Derivation</summary>
+
+For a slope of $-a$ with $a > 0$, each sample contributes $h(r) \defeq -\log r + a \, (r - 1)$. This is convex in $r$, and $h'(r) = -\frac{1}{r} + a = 0$ at $r = \frac{1}{a}$, so
+
+$$
+\min_{r > 0} h(r) = \log a + 1 - a \le 0
+$$
+
+with equality only when $a = 1$. If $a \le 0$, then $h(r) \to -\infty$ as $r \to \infty$. This is Proposition 7 of
+[Amini et al. (2025)](https://arxiv.org/abs/2504.10637).
+
+</details>
 
 **Regression draws the best line through where the points actually are.** With a little tuning,
 the points huddle around $g = 0$, where the curve looks like its tangent, so the
@@ -287,7 +385,12 @@ Here are the exact variances for our movie reviews: $\Var[f(X)]$ for plain Monte
 
 For small $\beta$, $k_3$ is fantastic. But past $\beta \approx 0.64$, where the KL divergence is only
 about $0.5$, **its variance is infinite**. The ratio $r(X)$ is a product with one factor per token. Every extra negative word multiplies
-it, and if the ratio grows faster than long reviews become rare, then $\E[r(X)^2]$ diverges.
+it, and if the ratio grows faster than long reviews become rare, then this sum diverges:
+
+$$
+\E[r(X)^2] = \sum_x p(x) \left( \frac{q(x)}{p(x)} \right)^2 = \sum_x \frac{q(x)^2}{p(x)}
+$$
+
 The best slope is then zero: the control variate is useless, and regression would tell us to ignore it.
 
 This isn't just a toy problem. In our paper, we measured the KL divergence between GPT-2 before
@@ -301,15 +404,21 @@ precision, which may also have played a role. It's worth checking that $\bar{r}$
 ### Go token by token
 
 The trouble is the product. Can we find a better control variate? A review is a sequence of
-tokens, $X = (Z_1, \ldots, Z_N)$, where the length, $N$, is also random.[ref]The last token, $Z_N$, is a special symbol that ends the review.[/ref] Let $R_t$ be the ratio for just the $t$-th token, given the tokens before it:
+tokens, $X = (Z_1, \ldots, Z_N)$, where the length, $N$, is also random.[ref]The last token, $Z_N$, is a special symbol that ends the review.[/ref] Let $R_t$ be the ratio for just the $t$-th token, given the tokens before it, $Z_{<t} \defeq (Z_1, \ldots, Z_{t-1})$:
 
 $$
-R_t \defeq \frac{q(Z_t \mid Z_1, \ldots, Z_{t-1})}{p(Z_t \mid Z_1, \ldots, Z_{t-1})}
+R_t \defeq \frac{q(Z_t \mid Z_{<t})}{p(Z_t \mid Z_{<t})}
 $$
 
 The ratio for the whole review is their product, $r(X) = \prod_{t=1}^N R_t$.
 
-For the same reason as before, $\E[R_t \mid Z_1, \ldots, Z_{t-1}] = 1$. So each $R_t - 1$ has mean zero, no matter what came before it, and so does their sum:
+For the same reason as before, each ratio has mean one, given the past:
+
+$$
+\E[R_t \mid Z_{<t}] = \sum_z p(z \mid Z_{<t}) \, \frac{q(z \mid Z_{<t})}{p(z \mid Z_{<t})} = 1
+$$
+
+So each $R_t - 1$ has mean zero, no matter what came before it, and so does their sum:
 
 $$
 g_{\text{tok}}(X) \defeq \sum_{t=1}^N (R_t - 1)
@@ -375,21 +484,42 @@ def control_variates(f, G):
     return np.linalg.lstsq(A, f, rcond=None)[0][0]
 ```
 
-Everything carries over:
+Everything carries over. Write $\boldsymbol{\Sigma} \defeq \Var[\boldsymbol{g}(X)]$ for the $k \times k$ covariance matrix of the controls, and $\boldsymbol{c} \defeq \Cov[\boldsymbol{g}(X), f(X)]$ for the vector of their covariances with $f(X)$:
 
 <div style="overflow-x:auto" markdown="1">
 
 | | One | Many |
 |---|---|---|
 | Unbiased estimators | a line | a plane (or bigger) |
-| Best slope | $\frac{\Cov[f(X), \, g(X)]}{\Var[g(X)]}$ | $\Var[\boldsymbol{g}(X)]^{-1} \Cov[\boldsymbol{g}(X), f(X)]$ |
+| Best slope | $\frac{\Cov[f(X), \, g(X)]}{\Var[g(X)]}$ | $\boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ |
 | Variance left over | $1 - \rho^2$ | $1 - R^2$ |
 
 </div>
 
 $R^2$ is the usual one from regression: the fraction of $\Var[f(X)]$ that's explained by
 $\boldsymbol{g}(X)$. Usually, we want a high $R^2$ to brag about our model. Here, it's exactly the
-fraction of the variance that we get to delete.
+fraction of the variance that we get to delete:
+
+$$
+R^2 = \frac{\boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}}{\Var[f(X)]}
+$$
+
+<details class="derivation" markdown="1">
+<summary>Derivation</summary>
+
+For a vector of slopes, $\boldsymbol{\lambda} \in \mathbb{R}^k$,
+
+$$
+\begin{aligned}
+&\Var[f(X) - \boldsymbol{\lambda}^\top \boldsymbol{g}(X)] \\
+&= \Var[f(X)] - 2 \boldsymbol{\lambda}^\top \boldsymbol{c} + \boldsymbol{\lambda}^\top \boldsymbol{\Sigma} \, \boldsymbol{\lambda}
+\end{aligned}
+$$
+
+This is a convex quadratic. Setting its gradient to zero gives the normal equations, $\boldsymbol{\Sigma} \boldsymbol{\lambda}^* = \boldsymbol{c}$, which say
+that what's left over is uncorrelated with every control. Plugging in $\boldsymbol{\lambda}^* = \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ leaves $\Var[f(X)] - \boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$.
+
+</details>
 
 **Example.** Back to $\E[e^U]$. We know the mean of every power of $U$, so
 $g_j(u) = u^j - \frac{1}{j+1}$. This is polynomial regression:
@@ -425,7 +555,14 @@ Some things to know, all familiar from regression:
   ([Geffner & Domke, 2018](https://proceedings.neurips.cc/paper_files/paper/2018/file/dead35fa1512ad67301d09326177c42f-Paper.pdf)).
 
 **It's also a reweighting.** The intercept is linear in the values $f(X_i)$, so we can write it as
-$\sum_i w_i \, f(X_i)$, where the weights depend only on the controls, $g_j(X_i)$. They sum to one, and they make
+$\sum_i w_i \, f(X_i)$, where the weights depend only on the controls, $g_j(X_i)$. If $\boldsymbol{A}$ is the matrix from the code, with rows
+$(1, \boldsymbol{g}(X_i)^\top)$, then the weights are
+
+$$
+\boldsymbol{w} = \boldsymbol{A} \, (\boldsymbol{A}^\top \boldsymbol{A})^{-1} \boldsymbol{e}_1
+$$
+
+where $\boldsymbol{e}_1 = (1, 0, \ldots, 0)^\top$. Since $\boldsymbol{A}^\top \boldsymbol{w} = \boldsymbol{e}_1$, the weights sum to one, and they make
 every control's average come out exactly right: $\sum_i w_i \, g_j(X_i) = 0$. So you can
 compute them once and reuse them for as many $f$'s as you like.
 
@@ -460,7 +597,7 @@ r(I, Y) - \mu = \underbrace{v(I) - \mu}_{\text{luck of the draw}} + \underbrace{
 $$
 
 The first depends only on $I$: were you dealt an easy task or a hard one? The second is how you did *with the task you were dealt*.
-They're uncorrelated, so their variances add up:
+They're uncorrelated, so their variances add up (this is the law of total variance):
 
 $$
 \begin{aligned}
@@ -486,7 +623,17 @@ The model learns from comparing its attempts: this one worked, and that one didn
 It just makes everything it tried on an easy task look brilliant, and everything it tried on a hard one
 look foolish.
 
-So take it out. For every task, $\E[\nabla \log p_\theta(Y \mid I) \mid I = i] = 0$, so it's a control variate, and *each task can have its own slope*, $b(i)$:
+So take it out. For every task,
+
+$$
+\begin{aligned}
+&\E[\nabla \log p_\theta(Y \mid I) \mid I = i] \\
+&= \sum_y p_\theta(y \mid i) \, \frac{\nabla p_\theta(y \mid i)}{p_\theta(y \mid i)} \\
+&= \nabla \sum_y p_\theta(y \mid i) = \nabla 1 = 0
+\end{aligned}
+$$
+
+so the score is a control variate, and *each task can have its own slope*, $b(i)$:
 
 $$
 \big( r(I, Y) - b(I) \big) \; \nabla \log p_\theta(Y \mid I)
@@ -499,8 +646,8 @@ $$
 \big( b(i) - b^*(i) \big)^2 \, \E\!\left[ \left\| \nabla \log p_\theta(Y \mid I) \right\|^2 \middle| I = i \right]
 $$
 
-to the variance given $I = i$.[ref]This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope, $b^*(i)$, is the average of $r(i, Y)$ given $I = i$,
-weighted by $\| \nabla \log p_\theta(Y \mid i) \|^2$. It's usually close to $v(i)$, but not equal to it.[/ref]
+to the variance given $I = i$.[ref]This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
+$b^*(i) = \frac{\E\left[ r(I, Y) \, \| \nabla \log p_\theta(Y \mid I) \|^2 \mid I = i \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid I) \|^2 \mid I = i \right]}$, a weighted average of the reward. It's usually close to $v(i)$, but not equal to it.[/ref]
 
 <div id="cv-rl"></div>
 <script defer src="/blog/js/control-variates-rl.js"></script>
@@ -540,7 +687,7 @@ model has mastered. **What's left is the tasks in between, where the outcome is 
 
 ### Where do the expectations come from?
 
-**From other attempts.** Draw one task, $I$, and make $k$ independent attempts at it, $Y_1, \ldots, Y_k$. Grade each attempt against the average of the others:
+**From other attempts.** Draw one task, $I$, and make $k$ attempts at it, $Y_1, \ldots, Y_k \simiid p_\theta(\cdot \mid I)$. Grade each attempt against the average of the others:
 
 $$
 B_j \defeq \frac{1}{k-1} \sum_{j' \neq j} r(I, Y_{j'})
@@ -584,7 +731,7 @@ slope.
 
 **Rao-Blackwellization.** Replace $f(X)$ with $\E[f(X) \mid T]$, for some statistic $T = t(X)$.
 This is the control variate $f(X) - \E[f(X) \mid T]$ with $\lambda = 1$. Is that the
-best slope? Yes! The conditional expectation is itself a projection, so we land
+best slope? Yes! The conditional expectation is itself a projection, so $\Cov\big[ \E[f(X) \mid T], \; f(X) - \E[f(X) \mid T] \big] = 0$, and we land
 exactly on the foot.
 
 **Baselines in policy gradient.** We just saw this one. More generally, the
@@ -592,7 +739,7 @@ exactly on the foot.
 $g(X) = \nabla \log p_\theta(X)$, and the baseline is the slope.
 
 **Self-normalized importance sampling.** In
-[importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X_i \sim q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
+[importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X_1, \ldots, X_n \simiid q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
 $\E_{X \sim q}[w(X)] = 1$, we have a free control variate, $w(X) - 1$. Dividing by the sum of the weights
 uses it. The self-normalized estimate is
 
@@ -614,14 +761,18 @@ not the best one. If $p$ and $q$ are both normalized, regressing $w(X_i) \, f(X_
 better, except when estimating small probabilities
 ([Hesterberg, 1995](https://doi.org/10.1080/00401706.1995.10484303)).
 
-**Post-stratification.** Suppose we know how big each group in the population is.
-Regress on (centered) group indicators, and the intercept is the average of the group
-means, weighted by the true group sizes.
+**Post-stratification.** Suppose we know how big each group in the population is. Let $G = \gamma(X)$ be the group that $X$ belongs to, where we know $\Pr[G = k]$ for each group $k$.
+Regress on the centered indicators, $\boldsymbol{1}[G = k] - \Pr[G = k]$ (leaving out one group), and the intercept is $\sum_k \Pr[G = k] \, \bar{f}_k$, where $\bar{f}_k$ is the average of $f$ over the samples from group $k$.
 
 **SVRG.** The stochastic variance-reduced gradient
 ([Johnson & Zhang, 2013](https://papers.nips.cc/paper/2013/hash/ac1dd209cbcc5e5d1c6e28598e8cbbe8-Abstract.html))
-corrects an example's gradient using the same example's gradient at an old iterate,
-minus its mean over the dataset. The slope is fixed at $1$, which is about right when
+corrects an example's gradient using the same example's gradient at an old iterate, $\widetilde{\theta}$. To minimize $\frac{1}{N} \sum_{j=1}^N \ell_j(\theta)$, draw an example, $J \sim \text{Uniform}\{1, \ldots, N\}$, and use
+
+$$
+\nabla \ell_J(\theta) - \Big( \nabla \ell_J(\widetilde{\theta}) - \frac{1}{N} \sum_{j=1}^N \nabla \ell_j(\widetilde{\theta}) \Big)
+$$
+
+The slope is fixed at $1$, which is about right when
 the old iterate is close to the current one.[ref]This also connects to momentum. STORM
     ([Cutkosky & Orabona, 2019](https://arxiv.org/abs/1905.10018)) keeps a running average of gradients, like
     momentum, but first corrects the old average with the same example's change in gradient. That
