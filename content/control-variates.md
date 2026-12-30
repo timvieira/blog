@@ -664,6 +664,50 @@ estimate is still fine. It just has more variance than it could have. The regres
 What you can't get wrong is the mean. If $\E[g(X)]$ is really $\delta$, and not zero, then the estimate is off by $-\lambda \, \delta$, and more
 samples won't help. **You can be wrong about the slope, but not about the mean.**
 
+### How to find good groups
+
+In that example, leaving out a group flipped the slope. Which groups should we look for? Let $G = \gamma(X)$ be the group that $X$ belongs to, one of
+$K$, and use an indicator for each group as a control (centered, and leaving one out, because they sum to one). With the best slopes, we delete all
+of the variance *between* the groups, and what's left is the variance *within* them:
+
+$$
+\begin{aligned}
+\Var[f(X)] &= \underbrace{\Var\big[ \E[f(X) \mid G] \big]}_{\text{deleted}} \\
+&+ \underbrace{\E\big[ \Var[f(X) \mid G] \big]}_{\text{left}}
+\end{aligned}
+$$
+
+So, we want groups where $f$ barely varies. In other words, **group by your best guess of $f$**. Take any cheap function $h(x)$ that predicts $f(x)$, sort by it,
+and cut it into bins.
+
+This is what a regression tree does. At each step, it makes the split that most reduces the variance within the groups, which is exactly the variance
+that we get to delete. So a tree is a machine for finding control variates.
+
+**A few groups are plenty.** Suppose that each problem has its own pass rate, spread evenly between $0$ and $1$, and that $h$ predicts it perfectly. Then $K$
+equal bins delete $1 - \frac{1}{K^2}$ of the variance that $h$ could explain: 75% with two groups, and 96% with five.
+
+Two rules keep this honest, and they both come back to the mean:
+
+- **You need to know how big the groups are**, since that's the mean of each indicator. If you can compute $h$ on the whole pool, just count. If you
+  cut at the pool's quantiles, the groups are all the same size.
+- **Don't pick the groups by looking at the same samples.** If you search enough groups, some of them will look different by luck, and then
+  you'll correct for bad luck that never happened.[ref]I simulated 200 meaningless groupings, each splitting 40 samples at random. Picking the one with
+  the biggest gap in the average of $f$, and correcting for it, had about 18% *more* variance than plain Monte Carlo.[/ref] As with the slopes, use a pilot
+  sample, or grow the tree on half $A$ and use it on half $B$.
+
+**Ask the model.** If $x$ is a prompt, then where do we get $h$? The language model has already read the prompt, so look at its hidden state, $\phi(x)$,
+after the last token. We can compute it for the whole pool, because we don't have to generate anything. A linear probe on $\phi(x)$ can predict whether the model
+is about to succeed, and it does so better than the length of the prompt or its words ([Lugoloobi et al., 2026](https://arxiv.org/abs/2602.09924)).
+We could use every coordinate of $\phi(X) - \E[\phi(X)]$ as a control, but there are thousands of them, so we'd run out of samples. Instead, fit the probe on other data,
+and use its prediction as a single control:
+
+$$
+g(x) \defeq h(\phi(x)) - \E[h(\phi(X))]
+$$
+
+We don't have to trust the probe, because we still fit the slope. If the probe is any good, we'll lean on it. If it's useless, the slope will be close to
+zero.
+
 ## Worked example: luck in reinforcement learning
 
 Baselines are usually introduced as a trick that you need to make REINFORCE work: subtract the average
@@ -807,6 +851,15 @@ These are two notions of difficulty. The first, $v(i)$, is *relative*: how hard 
 model, right now? It changes as the model learns. The second, $d(i)$, is closer to *absolute*: how hard is this task, period?
 Only the second one can tell apart a task that's impossible from one that the model can't solve *yet*. They look the same to the
 model, because it fails every time.
+
+**From groups of tasks.** The score has mean zero for *every* task, so any function of the task is a valid baseline, and we don't need to know how big the groups are.
+Group the tasks by how often you expect the model to pass, and grade each attempt against the average reward of the *other* tasks in its group. This is in between one
+baseline for all and one per task, and it works even if you only make one attempt at each task.
+
+**From the model itself.** Use the probe from before, $b(i) = h(\phi(i))$. This is a value function, but it's a tiny one, because the language model does most of the work.
+You can also let it watch the attempt unfold: when grading token $t$, the baseline can depend on everything before token $t$, but nothing after. If it peeks, then it's no longer independent
+of the choice that it's grading. [POISE](https://arxiv.org/abs/2605.07579) peeks at whole attempts, and has a neat way out: it makes two attempts at each task, and uses the
+features of one to grade the other.
 
 ### Did the model get better, or did the tasks get easier?
 
