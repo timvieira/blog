@@ -254,6 +254,37 @@ Each half is unbiased, for the same reason as the pilot, and no samples are wast
 Unbiasedness matters most when many small-sample estimates get averaged together, as
 in stochastic gradient descent, because averaging removes variance but not bias.
 
+## Where do control variates come from?
+
+We need a function that behaves like $f$, but whose mean we know. A general way to get one is a Taylor series. Suppose
+$X$ is a number and we know its mean, $m_1 \defeq \E[X]$. Expand $f$ around it:
+
+$$
+\widehat{f}(x) \defeq f(m_1) + f'(m_1) \, (x - m_1)
+$$
+
+The first-order term is a control variate, $g(x) \defeq x - m_1$, and the series even suggests a slope, $f'(m_1)$. If
+$X$ is a vector, each coordinate is a control variate, and the slopes are the gradient.
+
+This is a close relative of the [delta method](http://timvieira.github.io/blog/expected-value-of-a-quadratic-and-the-delta-method/),
+which approximates $\E[f(X)]$ by $\E[\widehat{f}(X)]$ (usually with a second-order series) and stops there. That's
+biased, because it ignores the remainder. Here, we use the samples to estimate the remainder:
+
+$$
+\E[f(X)] = \underbrace{\E[\widehat{f}(X)]}_{\text{delta method}} + \underbrace{\E\big[ f(X) - \widehat{f}(X) \big]}_{\text{Monte Carlo}}
+$$
+
+So the answer is unbiased no matter how bad the approximation is. A bad one just costs variance.
+
+**Tangent or regression?** The Taylor slope is the tangent at the mean, which is the best line *near* the mean. The regression
+slope is the best line *where the samples are*. For $e^U$, they nearly agree: the tangent's slope is $e^{1/2} \approx
+1.65$, the best slope is $1.69$, and they cut the variance by $59\times$ and $61\times$. They come apart when $f$ is
+curved and $X$ is spread out. We'll see that happen below.
+
+**Higher orders.** The second-order term gives another control variate, $(x - m_1)^2 - \Var[X]$, if we also know the
+variance. Subtracting both terms cuts the variance for $e^U$ by about $1{,}400\times$. The catch is that each order
+needs another moment.
+
 ## Worked example: estimating KL divergence
 
 Let's put this to work. We want
@@ -305,7 +336,16 @@ the points fall.
 <div id="cv-kl"></div>
 <script defer src="/blog/js/control-variates-kl.js"></script>
 
-**$k_3$ is the tangent line.** The curve, $-\log(1 + g)$, has slope $-1$ at $g = 0$. A convex curve is never
+**$k_3$ is the tangent line.** It's the Taylor recipe from above, applied to $-\log r$ at the mean, $\E[r(X)] = 1$:
+
+$$
+-\log r \approx -(r - 1)
+$$
+
+What's left after subtracting the first-order term is exactly $k_3$. We can't go to second order, because the
+mean of $\frac{1}{2}(r(X) - 1)^2$ is $\frac{1}{2} \chi^2(q \,\|\, p)$ (defined below), which we don't know.
+
+In the figure, the curve, $-\log(1 + g)$, has slope $-1$ at $g = 0$. A convex curve is never
 below its tangents, so when we slide points along the tangent to the vertical axis, they all land at zero or
 above. That's why **$k_3$ is never negative**: $-\log r + (r - 1) \ge 0$ for all $r > 0$. It's also the only slope that guarantees this for every $p$ and
 $q$: a line through the origin with any other slope cuts through the curve.
