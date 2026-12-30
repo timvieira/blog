@@ -3,19 +3,21 @@ date: 2016-10-01
 comments: true
 tags: algorithms, automatic-differentiation, datastructures
 
-Suppose we have a computation which generates sequence of states $s_1 \ldots
+Suppose we have a computation which generates a sequence of states $s_1 \ldots
 s_n$ according to $s_{t} = f(s_{t-1})$ where $s_0$ is given.
 
-We'd like to devise an algorithm, which can reconstruct each point in the
+We'd like to devise an algorithm which can reconstruct each point in the
 sequence efficiently as we traverse it backwards. You can think of this as
 "hitting undo" from the end of the sequence or reversing a singly linked list.
 
 Obviously, we *could* just record the entire sequence, but if $n$ is large *or*
 the size of each state is large, this will be infeasible.
 
-In the animation below, each critter is a state held in memory. It can hop right (apply $f$) and leave a copy where it stood, but it can't go back. The tiles have to be read off from right to left. In the diagram under them, time runs down: blue lines are critters waiting, red lines are hops, and yellow dots are states being read off. The number of lines at any height is the memory in use.
+In the animation below, each critter is a state held in memory. It can hop right (apply $f$) and leave a copy where it stood, but it can't go back. The tiles have to be read off from right to left.
 
 <div class="undo-fig" data-idea="all"></div>
+
+In the diagram under the tiles, time runs down: blue lines are critters waiting, red lines are hops, and yellow dots are states being read off. The number of lines at any height is the memory in use.
 
 ## Idea 0: Rerun
 
@@ -28,27 +30,27 @@ Rerun the forward pass $n$ times. Runtime $\mathcal{O}(n^2)$, space
 
 Suppose we save $0 < k \le n$ evenly spaced "checkpoint" states.
 Clearly, this gives us $\mathcal{O}(k)$ space, but what does it do to the
-runtime?  Well, if we are at time $t$ the we have to "replay" computation from
-the last recorded checkpoint to get $s_t$, which takes $O(n/k)$ time. Thus, the
-overall runtimes becomes $O(n^2/k)$. This runtime is not ideal.
+runtime?  Well, if we are at time $t$ then we have to "replay" computation from
+the last recorded checkpoint to get $s_t$, which takes $\mathcal{O}(n/k)$ time. Thus, the
+overall runtime becomes $\mathcal{O}(n^2/k)$. This runtime is not ideal.
 
 <div class="undo-fig" data-idea="1"></div>
 
 ## Idea 2: Checkpoints + chunk
 
-*Idea 1* did something kind of silly, within a chunk of size $n/k$,
+*Idea 1* did something kind of silly: within a chunk of size $n/k$,
 it does each computation multiple times! Suppose we increase the memory
 requirement *just a little bit* to remember the current chunk we're working on,
 making it now $\mathcal{O}(k + n/k)$. Now, we compute each state at most $2$
 times: once in the initial sequence and once in the reverse. This implies a
-*linear* runtime.  Now, the question: how should we set $k$ so that we minimize
+*linear* runtime.
+
+Now, the question: how should we set $k$ so that we minimize
 extra space? Easy! Solve the following little optimization problem:
 
 $$
 \underset{k}{\textrm{argmin}}\ k+n/k = \sqrt{n}
 $$
-
-<div class="undo-fig" data-idea="2"></div>
 
 <details class="derivation" markdown="1">
 <summary>Derivation</summary>
@@ -64,7 +66,7 @@ n/k^2 &=& 1 \\
 \end{eqnarray}
 $$
 Since it's safe to assume that $n,k \ge 1$ and $\frac{\partial^2}{\partial k\,
-\partial k} = 2 n / k^3 > 0$ this is indeed a minimum. It's also global minimum
+\partial k} = 2 n / k^3 > 0$ this is indeed a minimum. It's also the global minimum
 because $k+n/k$ is convex in $k$ when $n,k > 0$.
 
 </details>
@@ -72,6 +74,8 @@ because $k+n/k$ is convex in $k$ when $n,k > 0$.
 That's nuts! We get away with *sublinear* space $\mathcal{O}(\sqrt{n})$ and we
 only blow up our runtime by a factor of 2. Also, I really love the "introduce a
 parameter then optimize it out" trick.
+
+<div class="undo-fig" data-idea="2"></div>
 
 <details class="derivation" markdown="1">
 <summary>Code</summary>
@@ -114,8 +118,8 @@ What if we apply "the remember $k$ states" trick *recursively*? I'm
 going to work this out for $k=2$ (and then claim that the value of $k$ doesn't
 matter).
 
-Run forward to get the midpoint at $s_{m}$, where $m=b + \lfloor n/2
-\rfloor$. Next, recurse on the left and right chunks $[b,m)$ and $[m,e)$.
+To reverse a chunk $[b,e)$ of size $n = e - b$, run forward to get the midpoint
+at $s_{m}$, where $m=b + \lfloor n/2 \rfloor$. Next, recurse on the left and right chunks $[b,m)$ and $[m,e)$.
 We hit the base case when the width of the interval is
 one.
 
@@ -129,7 +133,7 @@ We can characterize runtime with the following recurrence relation, $T(n) = 2
 \cdot T(n/2) + \mathcal{O}(n)$. Since we recognize this as the recurrence for
 mergesort, we know that it flattens to $\mathcal{O}(n \log n)$ time. Also, just
 like in the case of sorting, the branching factor doesn't matter so we're happy
-with or initial assumption that $k=2$.
+with our initial assumption that $k=2$.
 
 <details class="derivation" markdown="1">
 <summary>Code</summary>
@@ -172,8 +176,8 @@ Here is what each idea costs with $k = \sqrt{n}$. The numbers are counts from th
 
 ## Remarks
 
-The algorithms describe in this post are generic algorithmic tricks, which has
-been used in a number of place, including
+The algorithms described in this post are generic algorithmic tricks, which have
+been used in a number of places, including
 
 * The classic computer science interview problem of reversing a singly linked list
   under a tight budget on *additional* memory.
