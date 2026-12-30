@@ -161,8 +161,9 @@ The runs that timed out count toward the time, but not toward the number of runs
 
 Nobody saw what happens after the time limit.  Everything that we say about it comes from the
 model, so it matters which one we pick.  Real running times often have a longer tail than an
-exponential, e.g., $\log X_i$ might be Gaussian, which makes $X_i$ **log-normal**.  Switch the model
-in the figure: the runs are the same, but the predictions change, and so does the average.
+exponential, e.g., $\log X_i$ might be Gaussian, which makes $X_i$ **log-normal**.  Switch the
+model under [the race](#cap-figure) from <a href="#cap-figure" data-model="expo">exponential</a> to
+<a href="#cap-figure" data-model="logn">log-normal</a>: the runs are the same, but the predictions change, and so does the average.
 
 The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$.  The
 M-step fits a Gaussian to the logs of the finishing times.  There's no formula for where it ends

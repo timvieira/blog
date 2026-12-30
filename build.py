@@ -8,6 +8,7 @@ handles Jupyter notebook embedding, and generates an archive index.
 Dependencies: markdown, jinja2, nbconvert, pygments
 """
 
+import hashlib
 import json
 import os
 import re
@@ -818,6 +819,15 @@ def _summary(html):
     return ""
 
 
+def fresh_scripts(html):
+    """Put a hash of each figure's script in its address, so that nobody sees an old copy that their
+    browser kept.  For drafts, whose figures change often."""
+    def version(m):
+        path = Path("content/js") / m[1]
+        return f'src="/blog/js/{m[1]}?v={hashlib.md5(path.read_bytes()).hexdigest()[:8]}"' if path.is_file() else m[0]
+    return re.sub(r'src="/blog/js/([\w-]+\.js)"', version, html)
+
+
 def frame_satellite(post):
     """The parts of the live page of a post with a site of its own (external_url), for template.html.
 
@@ -941,6 +951,8 @@ def build():
             all_tags=all_tags,
             **EXTRA_TEMPLATE_VARS,
         )
+        if post["draft"]:
+            html = fresh_scripts(html)
         (post_dir / "index.html").write_text(html, encoding="utf-8")
 
         # Create redirect from old dated URL to the canonical slug URL
