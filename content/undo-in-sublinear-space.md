@@ -10,13 +10,13 @@ We'd like to devise an algorithm, which can reconstruct each point in the
 sequence efficiently as we traverse it backwards. You can think of this as
 "hitting undo" from the end of the sequence or reversing a singly linked list.
 
-Obviously, we *could* just record the entire sequence, but if $n$ is large *or*
+Obviously, we *could* just <span data-undo="all">record the entire sequence</span>, but if $n$ is large *or*
 the size of each state is large, this will be infeasible.
 
-**Idea 0**: Rerun the forward pass $n$ times. Runtime $\mathcal{O}(n^2)$, space
+**Idea 0**: <span data-undo="0">Rerun the forward pass $n$ times.</span> Runtime $\mathcal{O}(n^2)$, space
   $\mathcal{O}(1)$.
 
-**Idea 1**: Suppose we save $0 < k \le n$ evenly spaced "checkpoint" states.
+**Idea 1**: Suppose <span data-undo="1">we save $0 < k \le n$ evenly spaced "checkpoint" states</span>.
 Clearly, this gives us $\mathcal{O}(k)$ space, but what does it do to the
 runtime?  Well, if we are at time $t$ the we have to "replay" computation from
 the last recorded checkpoint to get $s_t$, which takes $O(n/k)$ time. Thus, the
@@ -24,7 +24,7 @@ overall runtimes becomes $O(n^2/k)$. This runtime is not ideal.
 
 **Idea 2**: *Idea 1* did something kind of silly, within a chunk of size $n/k$,
 it does each computation multiple times! Suppose we increase the memory
-requirement *just a little bit* to remember the current chunk we're working on,
+requirement *just a little bit* to <span data-undo="2">remember the current chunk we're working on</span>,
 making it now $\mathcal{O}(k + n/k)$. Now, we compute each state at most $2$
 times: once in the initial sequence and once in the reverse. This implies a
 *linear* runtime.  Now, the question: how should we set $k$ so that we minimize
@@ -97,7 +97,7 @@ going to work this out for $k=2$ (and then claim that the value of $k$ doesn't
 matter).
 
 Run forward to get the midpoint at $s_{m}$, where $m=b + \lfloor n/2
-\rfloor$. Next, recurse on the left and right chunks $[b,m)$ and $[m,e)$.
+\rfloor$. Next, <span data-undo="3">recurse on the left and right chunks</span> $[b,m)$ and $[m,e)$.
 We hit the base case when the width of the interval is
 one.
 
@@ -132,6 +132,12 @@ def recursive(f, s0, b, e):
 
 </details>
 
+Here are all of the ideas in action. Each critter is a state held in memory. It can hop right (apply $f$) and leave a copy where it stood, but it can't go back. The tiles have to be read off from right to left.
+
+<div id="undo-figure"></div>
+<script defer src="/blog/js/undo.js"></script>
+
+In the diagram, time runs down: blue lines are critters waiting, red lines are hops, and yellow dots are states being read off. The number of lines at any height is the memory in use.
 
 ## Remarks
 
