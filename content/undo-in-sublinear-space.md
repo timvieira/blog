@@ -184,7 +184,7 @@ been used in a number of places, including
 
 * Backpropagation for computing gradients in sequence models, including HMMs ([Zweig & Padmanabhan, 2000](https://www.microsoft.com/en-us/research/wp-content/uploads/2000/01/icslp00_logspace.pdf))
   and RNNs ([Chen et al., 2016](https://arxiv.org/abs/1604.06174v2)). I have
-  sample code that illustrates the basic idea below.
+  sample code below that illustrates the basic idea.
 
 * Memory-efficient [omniscient debugging](https://arxiv.org/pdf/cs/0310016v1),
   which allows a user to inspect program state while moving forward *and
