@@ -68,7 +68,7 @@ $$
 Together, the two terms are $\KL\bigl( p(x, y \mid S) \,\|\, p(x, y) \bigr)$, by the chain rule for KL divergence. Since $\frac{p(x, y \mid S)}{p(x, y)} = \frac{r(x, y)}{\mu}$, that's
 
 $$
-\E\biggl[ \log \frac{r(X, Y)}{\mu} \mid S \biggr] = -\log \mu
+\E\!\left[ \log \frac{r(X, Y)}{\mu} \,\middle|\, S \right] = -\log \mu
 $$
 
 because the reward of a success is $1$. In general, there's an extra term, $\E[\log r(X, Y) \mid S]$.
@@ -79,7 +79,10 @@ because the reward of a success is $1$. In general, there's an extra term, $\E[\
 $0.51 = 0.13 + 0.38$ nats, so the draw is 26% of the luck. They agree on what the parts are, but not on how big they are. The bridge between them is the $\chi^2$ divergence, which is a variance *and* a divergence:
 
 $$
-\chi^2\bigl( p(x \mid S) \,\|\, p(x) \bigr) = \Var\!\left[ \frac{p(X \mid S)}{p(X)} \right] = \frac{\Var[v(X)]}{\mu^2}
+\begin{aligned}
+\chi^2\bigl( p(x \mid S) \,\|\, p(x) \bigr) &= \Var\!\left[ \frac{p(X \mid S)}{p(X)} \right] \\
+&= \frac{\Var[v(X)]}{\mu^2}
+\end{aligned}
 $$
 
 ## Imitate your successes
