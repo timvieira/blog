@@ -113,7 +113,8 @@ from the current model $\theta$.
     depends on the current model, so train on everything gathered so far.
     Gradually discounting the early completions, which came from a bad $\theta$,
     gives stochastic approximation EM
-    ([Delyon et al., 1999](https://doi.org/10.1214/aos/1018031103)).[/ref]
+    ([Delyon et al., 1999](https://doi.org/10.1214/aos/1018031103)), which is what the
+    animations below do so that they settle down.[/ref]
 
 Note that sampling from $p_{\theta}(\cdot \mid g_i(X_i) = 1)$ is not
 necessarily easy&mdash;it requires sampling from the posterior under the current

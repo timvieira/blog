@@ -15,7 +15,7 @@ const CSS = `
 `;
 const HTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Small critters stand along a line. A red and a blue critter each ride a hill. The small ones take on red or blue depending on the hills, then the hills move to fit the colors, again and again. Below, the track of where the two hills have been."></canvas></div>
-<div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E step: sample a color for each point.</span><span data-k="e-exact">E step: no sampling, each point is part red and part blue.</span><span data-k="m">M step: move each hill to the average of its points.</span><span data-k="d-one">With one sample per point, the hills keep jittering around the dashed lines, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E step: sample a color for each point.</span><span data-k="e-exact">E step: no sampling, each point is part red and part blue.</span><span data-k="m-one">M step: move each hill toward the average of its points. The steps shrink over time, so that the hills settle down.</span><span data-k="m-exact">M step: move each hill to the average of its points.</span><span data-k="d-one">The hills have settled down. The dashed lines are where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>
 `;
 root.innerHTML = HTML; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
@@ -25,18 +25,18 @@ const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getCon
 const R = '#d4261c', B = '#0d4f9e', K = '#14110f', W = '#fffdf6', DIM = '#e2d6b8', mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- the algorithm ----------
-const START = 91, N = 30, LIM = 5.2, STEPS = 40;
+const START = 91, N = 30, LIM = 5.2, STEPS = 40, FADE = .6;
 function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const phi = d => Math.exp(-d * d / 2), red = (v, th) => { const a = th.p * phi(v - th.r), b = (1 - th.p) * phi(v - th.b); return a / (a + b || 1); };
 function mle(v, w, was) { const n = w.reduce((a, x) => a + x, 0), m = v.length - n; return { p: n / v.length, r: n > 1e-9 ? v.reduce((a, x, i) => a + x * w[i], 0) / n : was.r, b: m > 1e-9 ? v.reduce((a, x, i) => a + x * (1 - w[i]), 0) / m : was.b }; }
 const loglik = (v, th) => v.reduce((a, x) => a + Math.log((th.p * phi(x - th.r) + (1 - th.p) * phi(x - th.b)) / Math.sqrt(2 * Math.PI)), 0);
 function draw(seed) { const r = rng(seed), z = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), m = [-1.75, 1.45], v = []; while (v.length < N) { const x = m[r() < .55 ? 0 : 1] + z(); if (Math.abs(x) < LIM - .5) v.push(x); } return v.sort((a, b) => a - b); }
-function simulate(v, th, mode, seed) {   // T[t]: the color weights of the t-th E step, and the fit to them
-  const r = rng(seed), T = []; for (let t = 1; t <= STEPS; t++) {
-    const q = v.map(x => red(x, th)), w = q.map(p => mode === 'exact' ? p : r() < p ? 1 : 0), next = mle(v, w, th); T.push({ w, th: next });
+function simulate(v, th, mode, seed) {   // T[t]: the color weights of the t-th E step, and the next fit. With samples, the fit is to all the rounds so far, the old ones fading (stochastic approximation EM), so it settles
+  const r = rng(seed), T = [], pool = v.map(() => 0); for (let t = 1; t <= STEPS; t++) {
+    const q = v.map(x => red(x, th)), w = q.map(p => mode === 'exact' ? p : r() < p ? 1 : 0), step = mode === 'exact' ? 1 : t ** -FADE; w.forEach((x, i) => { pool[i] += step * (x - pool[i]); }); const next = mle(v, pool, th); T.push({ w, th: next });
     if (mode === 'exact' && Math.abs(next.r - th.r) + Math.abs(next.b - th.b) < .004) break; th = next; } return T; }
 const best = (v, th) => { for (let i = 0; i < 3000; i++) th = mle(v, v.map(x => red(x, th)), th); return th; };
-window.EMFigure = { kit: { critter, rng, ease, clamp, mix, calm }, simulate, mle, red, best, draw, loglik };
+window.EMFigure = { kit: { critter, rng, ease, clamp, mix, calm, FADE }, simulate, mle, red, best, draw, loglik };
 
 // ---------- playing ----------
 let data, th0, seed, run, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '';
@@ -46,7 +46,7 @@ const dur = () => at === 0 ? 1.3 : at === end() ? 1 : (at % 2 ? 1.15 : 1) / (ste
 function restart() { run = simulate(data, th0, mode, seed + 7); at = 0; u = 0; told = ''; }
 function fresh(s, th) { seed = s; data = draw(s); const r = rng(s + 1); th0 = th || (() => { const a = (r() * 2 - 1) * 3.6; return { p: .5, r: a, b: clamp(a + (r() < .5 ? -1 : 1) * (.8 + r()), -4.3, 4.3) }; })(); goal = best(data, th0); restart(); }
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-em]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
-function tell() { const ph = phase(), k = ph === 'e' ? 'e-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.em === ph && (ph !== 'e' || mode === 'one'))); }
+function tell() { const ph = phase(), k = ph === 'e' || ph === 'm' ? ph + '-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.em === ph && (ph !== 'e' || mode === 'one'))); }
 const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
@@ -84,7 +84,7 @@ function paint() {
   // the data
   data.forEach((v, i) => { const cur = ph === 'start' ? null : run[t - 1].w[i], old = t > 1 ? run[t - 2].w[i] : null; let f = cur, y = 0, sq = 1; if (ph === 'e') { const k = clamp((u - .45 * i / N) / .45, 0, 1); f = k < .5 ? old : cur; y = Math.sin(k * Math.PI) * S * 1.1; if (k > 0 && k < .12) sq = .8; }
     critter(c, X(v), G - 1 - level[i] * S * 1.45 - y, S, { f, sq, look: [clamp(((th.r + th.b) / 2 - v) / 2, -1, 1), -1], glad: false }); });
-  [[th.r, th.p, 1, a.r, b.r], [th.b, 1 - th.p, 0, a.b, b.b]].forEach(([m, p, f, x0, x1]) => { const moving = ph === 'm' && go < 1 && Math.abs(x1 - x0) > .02; critter(c, X(m), G - A * p + 1, big, { f, walk: moving ? X(m) * .35 : 0, look: [moving ? Math.sign(x1 - x0) : 0, moving ? 0 : 1], glad: ph === 'done' && mode !== 'one' }); });
+  [[th.r, th.p, 1, a.r, b.r], [th.b, 1 - th.p, 0, a.b, b.b]].forEach(([m, p, f, x0, x1]) => { const moving = ph === 'm' && go < 1 && Math.abs(x1 - x0) > .02; critter(c, X(m), G - A * p + 1, big, { f, walk: moving ? X(m) * .35 : 0, look: [moving ? Math.sign(x1 - x0) : 0, moving ? 0 : 1], glad: ph === 'done' }); });
 }
 new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); pile(); paint(); }).observe(stage);
 new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
@@ -175,31 +175,31 @@ if (location.hash === '#em-debug') EMFigure.star.goto = (a, b) => { playing = fa
 // finishing times for them, and in the M step it is refitted to all the times, its own predictions included. The flag is its mean.
 (() => {
 const root = document.getElementById('cap-figure'); if (!root || !window.EMFigure) return;
-const { critter, rng, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', LANE = '#dccaa2';
+const { critter, rng, ease, clamp, mix, calm, FADE } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', LANE = '#dccaa2';
 document.head.append(Object.assign(document.createElement('style'), { textContent: `
-#cap-figure{margin:2em 0 2.2em;clear:both}#cap-figure .em-stage{height:500px}#cap-figure .em-say{min-height:4.5em}
-@media(max-width:735px){#cap-figure .em-stage{height:460px}}
+#cap-figure{margin:2em 0 2.2em;clear:both}#cap-figure .em-stage{height:590px}#cap-figure .em-say{min-height:4.5em}
+@media(max-width:735px){#cap-figure .em-stage{height:540px}}
 [data-cap]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-cap].on{background-size:100% 42%}` }));
 root.innerHTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Below them is the model, a curve. Its tail past the gate predicts finishing times for the red ones, who run on to them. Then all the times drop into the model and it stretches to fit them, again and again."></canvas></div>
-<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m">M step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">With one sample per run, the flag keeps jittering around the dashed line, where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m-one">M step: refit the model to all the finishing times, including the ones that it just predicted. The steps shrink over time, so that it settles down.</span><span data-k="m-exact">M step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">The model has settled down. The dashed line is where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
 // ---------- the algorithm ----------
-const RUNS = 14, CAP = 1, TRUE = 1.6, MAX = 4.8, TURNS = 25, mean = a => a.reduce((x, y) => x + y, 0) / a.length, expo = (r, mu) => -mu * Math.log(1 - r());
+const RUNS = 14, CAP = 1, TRUE = 1.6, MAX = 4.8, TURNS = 32, mean = a => a.reduce((x, y) => x + y, 0) / a.length, expo = (r, mu) => -mu * Math.log(1 - r());
 const race = seed => { const r = rng(seed); for (;;) { const x = Array.from({ length: RUNS }, () => expo(r, TRUE)), k = x.filter(t => t > CAP).length; if (k >= 5 && k <= 9) return x.map(t => t > CAP ? null : t); } };   // null: stopped at the limit
 const answer = x => x.reduce((a, t) => a + (t ?? CAP), 0) / x.filter(t => t !== null).length;
-function simulate(x, mode, seed) { const r = rng(seed), T = []; let mu = mean(x.map(t => t ?? CAP)); while (T.length < TURNS) { const full = x.map(t => t ?? CAP + (mode === 'exact' ? mu : expo(r, mu))), next = mean(full); T.push({ full, mu: next }); if (mode === 'exact' && Math.abs(next - mu) < .004) break; mu = next; } return T; }
+function simulate(x, mode, seed) { const r = rng(seed), T = []; let mu = mean(x.map(t => t ?? CAP)); while (T.length < TURNS) { const full = x.map(t => t ?? CAP + (mode === 'exact' ? mu : expo(r, mu))), next = mix(mu, mean(full), mode === 'exact' ? 1 : (T.length + 1) ** -FADE); T.push({ full, mu: next }); if (mode === 'exact' && Math.abs(next - mu) < .004) break; mu = next; } return T; }
 EMFigure.cap = { race, answer, simulate, CAP };
 
 // ---------- playing ----------
 let data, seed, run, mu0, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '', w = 0, h = 0;
 const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', turn = () => at + 1 >> 1;
-const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 2.4 : 2.2) / (stepping || turn() < 3 ? 1 : turn() < 6 ? 1.6 : 2.6);
+const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 2.4 : 2.2) / (stepping || turn() < 3 ? 1 : turn() < 6 ? 1.6 : turn() < 12 ? 2.6 : 5);
 const restart = () => { run = simulate(data, mode, seed + 7); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; data = race(s); mu0 = mean(data.map(t => t ?? CAP)); goal = answer(data); restart(); };
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-cap]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
-function tell() { const ph = phase(), k = ph === 'e' ? 'e-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.cap === ph && (ph !== 'e' || mode === 'one'))); }
+function tell() { const ph = phase(), k = ph === 'e' || ph === 'm' ? ph + '-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.cap === ph && (ph !== 'e' || mode === 'one'))); }
 const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
@@ -213,7 +213,7 @@ root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.da
 // ---------- drawing ----------
 const X = t => 14 + Math.min(t, MAX) / MAX * (w - 32);
 function paint() {
-  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), top = 30, base = h - 40, G = base - clamp(h * .27, 118, 138), row = (G - top) / RUNS, S = clamp(row * .7, 11, 14), was = k => k <= 0 ? mu0 : run[k - 1].mu;
+  if (!w) return; c.clearRect(0, 0, w, h); const ph = phase(), t = Math.min(turn(), run.length), top = 30, base = h - 112, G = base - clamp(h * .23, 118, 138), row = (G - top) / RUNS, S = clamp(row * .7, 11, 14), was = k => k <= 0 ? mu0 : run[k - 1].mu;
   const go = ph === 'm' ? ease(clamp((u - .42) / .45, 0, 1)) : 1, mu = ph === 'start' ? mu0 : ph === 'e' ? was(t - 1) : mix(was(t - 1), was(t), go), Y0 = i => top + (i + 1) * row, grow = ph === 'start' ? ease(clamp((u - .8) / .17, 0, 1)) : 1;
   for (let i = 0; i < RUNS; i++) { c.fillStyle = LANE; c.fillRect(X(0), Y0(i) - .5, w - 18 - X(0), 1.2); }
   // the model: its density, and the tail past the limit, which makes the predictions. Behind it, what it used to be
@@ -226,9 +226,11 @@ function paint() {
   // predictions come up out of the tail; then every finishing time drops into the model
   const full = ph === 'start' ? null : run[t - 1].full; if (ph === 'e') data.forEach((d, i) => { if (d !== null) return; const k = ease(clamp((u - .02 * i) / .3, 0, 1)), x = full[i], y0 = D(x, mu), y = mix(y0, Y0(i) - S * .5, k); if (k <= 0) return; c.beginPath(); c.moveTo(X(x), y0); c.lineTo(X(x), y); c.lineWidth = 1.3; c.strokeStyle = R; c.stroke(); c.fillStyle = R; c.beginPath(); c.arc(X(x), y, 3, 0, 7); c.fill(); });
   if (ph === 'm') data.forEach((d, i) => { const k = clamp((u - .012 * i) / .3, 0, 1); if (k <= 0 || go >= 1) return; c.fillStyle = d === null ? R : B; c.beginPath(); c.arc(X(full[i]), mix(Y0(i) - S * .5, base - 4, k * k), 3.6 * (1 - go * .99), 0, 7); c.fill(); c.lineWidth = 1; c.strokeStyle = K; c.stroke(); });
-  // the flag is the model's mean
-  if (grow > 0) { const x = X(mu), big = 24, step = was(t) - was(t - 1), moving = ph === 'm' && go > 0 && go < 1 && Math.abs(step) > .01, pole = base - 62; c.fillStyle = K; c.fillRect(x - 1.2, pole, 2.4, base - pole + 14); c.beginPath(); c.moveTo(x, pole); c.lineTo(x + 24, pole + 8); c.lineTo(x, pole + 16); c.closePath(); c.fillStyle = Y; c.fill(); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke();
-    critter(c, x, h - 4, big, { f: null, c: Y, walk: moving ? x * .5 : 0, look: [moving ? Math.sign(step) : 0, moving ? 0 : -1], glad: ph === 'done' && mode === 'exact' }); }
+  // the flag is the model's mean, and below is where it has been
+  if (grow > 0) { const x = X(mu), step = was(t) - was(t - 1), moving = ph === 'm' && go > 0 && go < 1 && Math.abs(step) > .01, pole = base - 74, y0 = base + 12, each = (h - 10 - y0) / TURNS, now = ph === 'start' ? 0 : ph === 'e' ? t - 1 : t - 1 + go;
+    [[5, K], [2.8, Y]].forEach(([wd, col]) => { c.beginPath(); c.moveTo(X(mu0), y0); for (let k = 1; k <= Math.floor(now); k++) c.lineTo(X(was(k)), y0 + k * each); c.lineTo(x, y0 + now * each); c.lineWidth = wd; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = col; c.stroke(); }); c.beginPath(); c.arc(x, y0 + now * each, 4.5, 0, 7); c.fillStyle = Y; c.fill(); c.lineWidth = 1.4; c.strokeStyle = K; c.stroke();
+    c.fillStyle = K; c.fillRect(x - 1.2, pole, 2.4, base - pole - 10); c.beginPath(); c.moveTo(x, pole); c.lineTo(x + 24, pole + 8); c.lineTo(x, pole + 16); c.closePath(); c.fillStyle = Y; c.fill(); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke();
+    critter(c, x, base, 24, { f: null, c: Y, walk: moving ? x * .5 : 0, look: [moving ? Math.sign(step) : 0, moving ? 0 : -1], glad: ph === 'done' }); }
   // the runs
   data.forEach((d, i) => { const done = d !== null, lim = d ?? CAP, gate = CAP - (S * .62) / (w - 32) * MAX; let x = done ? lim : gate, walk = 0, glad = done, hop = 0;
     if (ph === 'start') { const s = u * 1.3 * CAP; if (s < x) { x = s; walk = s * 60 + i; glad = false; } else if (!done) { const k = (s - x) / .12; if (k < 1) x -= Math.sin(k * Math.PI) * .07; } }
