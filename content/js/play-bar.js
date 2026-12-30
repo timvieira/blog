@@ -13,7 +13,7 @@ const CSS = `
 .pb input{flex:1;min-width:40px;width:0;height:34px;margin:0;padding:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
 .pb input::-webkit-slider-runnable-track{height:3px;background:linear-gradient(#d4261c,#d4261c) 0/var(--p,0%) 100% no-repeat #d9cba6}.pb input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border:0;border-radius:50%;background:#d4261c}
 .pb input::-moz-range-track{height:3px;background:#d9cba6}.pb input::-moz-range-progress{height:3px;background:#d4261c}.pb input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#d4261c}
-@media(max-width:600px){.pb{flex-wrap:wrap}.pb-run{flex:1 0 100%}.pb-sets{flex-wrap:wrap;gap:0 18px}.pb-set{min-height:38px}.pb:has(.pb-sets>:only-child){flex-wrap:nowrap}.pb:has(.pb-sets>:only-child) .pb-run{flex:1}}`;
+@media(max-width:600px){.pb{flex-wrap:wrap}.pb-run{flex:1 0 100%}.pb-sets{flex:0 1 auto;flex-wrap:wrap;gap:0 9px}.pb-set>span{margin-right:1px}.pb-set button{padding:0 4px}.pb-set{min-height:38px}.pb:has(.pb-sets>:only-child){flex-wrap:nowrap}.pb:has(.pb-sets>:only-child) .pb-run{flex:1}}`;
 const svg = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`, PLAY = svg('M3.5 2v12l10-6z'), PAUSE = svg('M3.5 2h3.2v12H3.5zM9.3 2h3.2v12H9.3z'),
   STEP = svg('M3 2.5v11l7.5-5.5zM11 2.5h2.2v11H11z'), AGAIN = svg('M8 3V.6L4 4l4 3.4V5a4 4 0 1 1-4 4H2a6 6 0 1 0 6-6z'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let styled = false; const clampTo = (v, m) => Math.max(0, Math.min(m, v));
 function dress() { if (!styled) { document.head.append(Object.assign(document.createElement('style'), { textContent: CSS })); styled = true; } }
