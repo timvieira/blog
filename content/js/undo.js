@@ -15,7 +15,7 @@ const CSS = `
 .undo-bar [data-do=play]{min-width:68px}.undo-k output{display:grid;place-items:center;min-width:66px;border:solid var(--ink,#14110f);border-width:1.5px 0;font-size:15px;background:#fffdf6}.undo-k button+output+button{margin:0!important}
 #undo-summary table{width:100%;border-collapse:collapse;margin:0;font-size:16px;line-height:1.3}#undo-summary :is(th,td){padding:5px 10px 5px 0;text-align:left;font-weight:400;border:0;background:none;vertical-align:baseline}#undo-summary thead th{border-bottom:1.5px solid var(--ink,#14110f)}
 #undo-summary b{display:inline-block;min-width:4.2em;font:900 17px/1.2 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
-@media(max-width:735px){.undo-stage{height:270px}}
+@media(max-width:735px){.undo-stage{height:250px}[data-idea="3"] .undo-stage{height:325px}#undo-summary table{display:table;font-size:15px}#undo-summary b{display:block}#undo-summary :is(th,td){padding-right:6px}}
 `;
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 const NS = l => `<div role="group" aria-label="Length of the sequence">${l.map(n => `<button type="button" data-n="${n}">$n = ${n}$</button>`).join('')}</div>`;
@@ -59,7 +59,7 @@ function load() {
   run = simulate(idea, n, k); at = calm ? run.ops.length : 0; u = 0; stepping = false;
   const N = run.ops.length, floor = Math.min(.3, Math.max(.004, (LONG - 3) / N)); wait = run.ops.map((o, i) => floor + (.34 - floor) * Math.exp(-i / 9));   // slow at first, then as fast as it takes
   root.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
-  if (parts) { $('output').textContent = 'k = ' + k; btn('less').disabled = k <= 1; btn('more').disabled = k >= n; }
+  if (parts) { $('output').innerHTML = `<span><em style="font-style:italic">k</em> = ${k}</span>`; btn('less').disabled = k <= 1; btn('more').disabled = k >= n; }
   name(); paint();
 }
 function name() { btn('play').textContent = playing ? 'Pause' : over() ? 'Again' : 'Play'; btn('step').disabled = over(); }
@@ -88,7 +88,7 @@ function critter(x, y, s, o) {   // x, y: between the feet
 function show(q, v) { const e = $(`[data-v=${q}]`), t = v.toLocaleString('en-US'); if (e.textContent !== t) e.textContent = t; }
 function paint() {
   if (!w) return; c.clearRect(0, 0, w, h);
-  const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = 84, box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
+  const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = Math.round(27 + Math.min((w - 4) / 16 * .78, 27) * 2.05), box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
   show('hops', o ? o.time : run.time); show('now', o ? o.held.length : 0); show('most', o ? o.most : run.most);
   // the tiles; those read off are yellow
   let read = n; if (o) { read = 0; for (let i = 0; i < at; i++) if (!run.ops[i].hop) read++; }

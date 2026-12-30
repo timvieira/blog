@@ -17,12 +17,16 @@ In the animation below, each critter is a state held in memory. It can hop right
 
 <div class="undo-fig" data-idea="all"></div>
 
-**Idea 0**: Rerun the forward pass $n$ times. Runtime $\mathcal{O}(n^2)$, space
+## Idea 0: Rerun
+
+Rerun the forward pass $n$ times. Runtime $\mathcal{O}(n^2)$, space
   $\mathcal{O}(1)$.
 
 <div class="undo-fig" data-idea="0"></div>
 
-**Idea 1**: Suppose we save $0 < k \le n$ evenly spaced "checkpoint" states.
+## Idea 1: Checkpoints
+
+Suppose we save $0 < k \le n$ evenly spaced "checkpoint" states.
 Clearly, this gives us $\mathcal{O}(k)$ space, but what does it do to the
 runtime?  Well, if we are at time $t$ the we have to "replay" computation from
 the last recorded checkpoint to get $s_t$, which takes $O(n/k)$ time. Thus, the
@@ -30,7 +34,9 @@ overall runtimes becomes $O(n^2/k)$. This runtime is not ideal.
 
 <div class="undo-fig" data-idea="1"></div>
 
-**Idea 2**: *Idea 1* did something kind of silly, within a chunk of size $n/k$,
+## Idea 2: Checkpoints + chunk
+
+*Idea 1* did something kind of silly, within a chunk of size $n/k$,
 it does each computation multiple times! Suppose we increase the memory
 requirement *just a little bit* to remember the current chunk we're working on,
 making it now $\mathcal{O}(k + n/k)$. Now, we compute each state at most $2$
@@ -102,7 +108,9 @@ def step(f, s, k):
 
 </details>
 
-**Idea 3**: What if we apply "the remember $k$ states" trick *recursively*? I'm
+## Idea 3: Recursion
+
+What if we apply "the remember $k$ states" trick *recursively*? I'm
 going to work this out for $k=2$ (and then claim that the value of $k$ doesn't
 matter).
 
@@ -144,7 +152,9 @@ def recursive(f, s0, b, e):
 
 </details>
 
-**Summary**: Here is what each idea costs with $k = \sqrt{n}$. The numbers are counts from the animations: hops are applications of $f$, and critters are states in memory.
+## Summary
+
+Here is what each idea costs with $k = \sqrt{n}$. The numbers are counts from the animations: hops are applications of $f$, and critters are states in memory.
 
 <div id="undo-summary">
 <table>
