@@ -15,8 +15,8 @@ const CSS = `
 `;
 const HTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Small critters stand along a line. A red and a blue critter each ride a hill. The small ones take on red or blue depending on the hills, then the hills move to fit the colors, again and again. Below, the track of where the two hills have been."></canvas></div>
-<div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E step: sample a color for each point.</span><span data-k="e-exact">E step: no sampling, each point is part red and part blue.</span><span data-k="m-one">M step: move each hill toward the average of its points. The steps shrink over time, so that the hills settle down.</span><span data-k="m-exact">M step: move each hill to the average of its points.</span><span data-k="d-one">The hills have settled down. The dashed lines are where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
-<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>
+<div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E-step: sample a color for each point.</span><span data-k="e-exact">E-step: no sampling, each point is part red and part blue.</span><span data-k="m-one">M-step: move each hill toward the average of its points. The steps shrink over time, so that the hills settle down.</span><span data-k="m-exact">M-step: move each hill to the average of its points.</span><span data-k="d-one">The hills have settled down. The dashed lines are where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E-step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>
 `;
 root.innerHTML = HTML; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 // The page's own math first (it loads what \\boldsymbol needs), then ours.
@@ -31,7 +31,7 @@ const phi = d => Math.exp(-d * d / 2), red = (v, th) => { const a = th.p * phi(v
 function mle(v, w, was) { const n = w.reduce((a, x) => a + x, 0), m = v.length - n; return { p: n / v.length, r: n > 1e-9 ? v.reduce((a, x, i) => a + x * w[i], 0) / n : was.r, b: m > 1e-9 ? v.reduce((a, x, i) => a + x * (1 - w[i]), 0) / m : was.b }; }
 const loglik = (v, th) => v.reduce((a, x) => a + Math.log((th.p * phi(x - th.r) + (1 - th.p) * phi(x - th.b)) / Math.sqrt(2 * Math.PI)), 0);
 function draw(seed) { const r = rng(seed), z = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), m = [-1.75, 1.45], v = []; while (v.length < N) { const x = m[r() < .55 ? 0 : 1] + z(); if (Math.abs(x) < LIM - .5) v.push(x); } return v.sort((a, b) => a - b); }
-function simulate(v, th, mode, seed) {   // T[t]: the color weights of the t-th E step, and the next fit. With samples, the fit is to all the rounds so far, the old ones fading (stochastic approximation EM), so it settles
+function simulate(v, th, mode, seed) {   // T[t]: the color weights of the t-th E-step, and the next fit. With samples, the fit is to all the rounds so far, the old ones fading (stochastic approximation EM), so it settles
   const r = rng(seed), T = [], pool = v.map(() => 0); for (let t = 1; t <= STEPS; t++) {
     const q = v.map(x => red(x, th)), w = q.map(p => mode === 'exact' ? p : r() < p ? 1 : 0), step = mode === 'exact' ? 1 : t ** -FADE; w.forEach((x, i) => { pool[i] += step * (x - pool[i]); }); const next = mle(v, pool, th); T.push({ w, th: next });
     if (mode === 'exact' && Math.abs(next.r - th.r) + Math.abs(next.b - th.b) < .004) break; th = next; } return T; }
@@ -40,7 +40,7 @@ window.EMFigure = { kit: { critter, rng, ease, clamp, mix, calm, FADE }, simulat
 
 // ---------- playing ----------
 let data, th0, seed, run, goal, mode = 'one', at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm, told = '';
-// frames: 0 is the start, then 2t-1 is the t-th E step and 2t its M step, then the end
+// frames: 0 is the start, then 2t-1 is the t-th E-step and 2t its M-step, then the end
 const end = () => 2 * run.length + 1, phase = () => at === 0 ? 'start' : at === end() ? 'done' : at % 2 ? 'e' : 'm', turn = () => at + 1 >> 1;
 const dur = () => at === 0 ? 1.3 : at === end() ? 1 : (at % 2 ? 1.15 : 1) / (stepping ? 1 : turn() < 3 ? 1 : turn() < 6 ? 1.7 : turn() < 12 ? 3 : 5);
 function restart() { run = simulate(data, th0, mode, seed + 7); at = 0; u = 0; told = ''; }
@@ -104,7 +104,7 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 @media(max-width:735px){.star-stage{height:340px}}` }));
 root.innerHTML = String.raw`
 <div class="em-stage star-stage"><canvas role="img" aria-label="Critters walk from a question along branching paths to four doors, two of which are right answers. Those at a wrong door drop out. The paths of the others get wider, and in the next round more critters find a right door."></canvas><div class="star-p"><b></b>chance of a right answer</div></div>
-<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The more fibers a path has, the more likely the model is to take it.</span><span data-k="e">E step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M step: refit the model, part of the way. The ones we kept add fibers along their paths, and some old fibers drop out.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
+<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The more fibers a path has, the more likely the model is to take it.</span><span data-k="e">E-step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M-step: refit the model, part of the way. The ones we kept add fibers along their paths, and some old fibers drop out.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
 <div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New model</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), pct = root.querySelector('.star-p b');
 
@@ -171,8 +171,8 @@ if (location.hash === '#em-debug') EMFigure.star.goto = (a, b) => { playing = fa
 })();
 
 // The third one, which comes first in the post: running times with a time limit. Each lane is a run. The blue ones finished. The red ones were
-// stopped at the limit, so in the E step the model, the curve below, predicts
-// finishing times for them, and in the M step it is refitted to all the times, its own predictions included. The flag is its mean.
+// stopped at the limit, so in the E-step the model, the curve below, predicts
+// finishing times for them, and in the M-step it is refitted to all the times, its own predictions included. The flag is its mean.
 (() => {
 const root = document.getElementById('cap-figure'); if (!root || !window.EMFigure) return;
 const { critter, rng, ease, clamp, mix, calm, FADE } = EMFigure.kit, R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', LANE = '#dccaa2';
@@ -182,8 +182,8 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 [data-cap]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-cap].on{background-size:100% 42%}` }));
 root.innerHTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Below them is the model, a curve. Its tail past the gate predicts finishing times for the red ones, who run on to them. Then all the times drop into the model and it stretches to fit them, again and again."></canvas></div>
-<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m-one">M step: refit the model to all the finishing times, including the ones that it just predicted. The steps shrink over time, so that it settles down.</span><span data-k="m-exact">M step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">The model has settled down. The dashed line is where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
-<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
+<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E-step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E-step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m-one">M-step: refit the model to all the finishing times, including the ones that it just predicted. The steps shrink over time, so that it settles down.</span><span data-k="m-exact">M-step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">The model has settled down. The dashed line is where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
+<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E-step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
 // ---------- the algorithm ----------

@@ -84,11 +84,11 @@ $\theta$,[ref]Alternatively, one can initialize with a guess of the data
 completions and reorder the two steps below "M-E" rather than
 "E-M."[/ref] then alternate:
 
- * **E step:** Use the current model $p_\theta$ to "complete" the data in a manner
+ * **E-step:** Use the current model $p_\theta$ to "complete" the data in a manner
    consistent with the observations.  That is, form a distribution over what
    the complete data could have been, given what we observed.
 
- * **M step:** Re-fit the model to that completed data.
+ * **M-step:** Re-fit the model to that completed data.
 
 Repeat until convergence.
 
@@ -100,11 +100,11 @@ Consider a slightly dumbed-down version of EM, called Monte Carlo EM (MCEM).
 MCEM iteratively fills in (**imputes**) the missing data by sampling completions
 from the current model $\theta$.
 
-- **E step:** Sample a completion for each $i$:
+- **E-step:** Sample a completion for each $i$:
   $\widehat{x}_i \sim p_{\theta}(\cdot \mid g_i(X_i) = 1)$.
   This gives us a "complete" dataset that satisfies the observed constraints.
 
-- **M step:** Compute the MLE of $\theta$ on the completed dataset
+- **M-step:** Compute the MLE of $\theta$ on the completed dataset
   $\{ \widehat{x}_i \}_{i=1}^n$.[ref]I'm using MCEM as a way to think about EM, not
     recommending that you run it.  If you did, the estimate would keep jittering
     instead of settling down.  One remedy is to keep the old completions and fit to
@@ -120,7 +120,7 @@ Note that sampling from $p_{\theta}(\cdot \mid g_i(X_i) = 1)$ is not
 necessarily easy&mdash;it requires sampling from the posterior under the current
 model, which is often the hard part of EM regardless of the variant.  The point
 of MCEM is not that it is easier to *implement*, but that it is easier to *think
-about*: once you have the samples, the M step is just ordinary MLE on a complete
+about*: once you have the samples, the M-step is just ordinary MLE on a complete
 dataset&mdash;exactly the same code you'd write if you had observed the data
 directly.  This cleanly separates the conceptual story (complete the data, then
 fit) from the mathematical machinery.
@@ -136,14 +136,14 @@ finished at $c$.
 
 To keep it simple, suppose that running times are exponentially distributed with mean $\mu$,
 so $\theta = \mu$.[ref]Real running times often have heavier tails.  With a different
-distribution, e.g., a log-normal, the E step samples from its tail beyond $c$, and
+distribution, e.g., a log-normal, the E-step samples from its tail beyond $c$, and
 everything else stays the same.[/ref]
 
-- **E step:** <span data-cap="e">Sample a finishing time for each run that timed out</span>, given that it takes longer
+- **E-step:** <span data-cap="e">Sample a finishing time for each run that timed out</span>, given that it takes longer
   than $c$.  The exponential distribution is memoryless, so this is just $c$ plus a fresh
   sample with mean $\mu$.
 
-- **M step:** <span data-cap="m">Set $\mu$ to the average of all the finishing times</span>, observed and imputed.
+- **M-step:** <span data-cap="m">Set $\mu$ to the average of all the finishing times</span>, observed and imputed.
 
 <div id="cap-figure"></div>
 
@@ -153,7 +153,7 @@ still.  This doesn't run away, because the runs that finished hold it back.
 
 In this case, we can work out where EM ends up.  If we use the average instead of a
 sample, each run that timed out is filled in with $c + \mu$.[ref]Filling in the average is exact
-here because $\log p_\theta(x)$ is linear in $x$.  In general, it's not enough: the M step needs
+here because $\log p_\theta(x)$ is linear in $x$.  In general, it's not enough: the M-step needs
 the average of $\log p_\theta(x)$, which is not $\log p_\theta$ of the average.[/ref]  The estimate
 stops changing when $\mu$ is the average of the filled-in data, and solving for $\mu$ gives
 $$
@@ -169,12 +169,12 @@ $\mathcal{N}(\mu_{\text{blue}}, 1)$ depending on the color.  We observe only the
 position $v_i$, so this is a function observation: $f$ throws away the color.  The
 parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
 
-- **E step:** <span data-em="e">Sample a color for each point</span>, which is red with probability
+- **E-step:** <span data-em="e">Sample a color for each point</span>, which is red with probability
   $$
   \frac{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1)}{\pi \, \mathcal{N}(v_i; \mu_{\text{red}}, 1) + (1-\pi) \, \mathcal{N}(v_i; \mu_{\text{blue}}, 1)}
   $$
 
-- **M step:** <span data-em="m">Fit the model to the colored points</span>: $\mu_{\text{red}}$ is the average position of
+- **M-step:** <span data-em="m">Fit the model to the colored points</span>: $\mu_{\text{red}}$ is the average position of
   the red points, $\mu_{\text{blue}}$ is the average position of the blue points, and $\pi$
   is the fraction of points that are red.
 
@@ -183,14 +183,14 @@ parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
 
 ## From MCEM to EM
 
-We could take more than one sample per $i$ in the E step.  If we took
+We could take more than one sample per $i$ in the E-step.  If we took
 infinitely many samples, we would recover what traditional EM does.  In particular,
 traditional EM uses the complete distribution, $q_i$, when it is tractable to do
 so.  In other words, rather than sampling from $p_{\theta}(\cdot \mid
-g_i(X_i) = 1)$, we use the distribution directly in the M step to reduce the approximation error.
+g_i(X_i) = 1)$, we use the distribution directly in the M-step to reduce the approximation error.
 
 Using the full distribution introduces some ugly notation that hides the signal.
-It also requires extending the M step to compute expectations over complete
+It also requires extending the M-step to compute expectations over complete
 datasets, rather than just fitting a single dataset:
 $$
 \theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{x \sim q_i}\left[ \log p_{\theta'}(x) \right],
@@ -202,10 +202,10 @@ is generally an efficiency win (no sampling error, no need for many samples), so
 it is worth doing when tractable.  But the conceptual content is the same: EM is
 just MCEM with sampling replaced by exact expectations.
 
-The M step doesn't have to be solved optimally, either.  Any $\theta'$ that improves on
-$\theta$ in the M step also improves $\mathcal{L}$, so we can stop early, e.g., after a few
+The M-step doesn't have to be solved optimally, either.  Any $\theta'$ that improves on
+$\theta$ in the M-step also improves $\mathcal{L}$, so we can stop early, e.g., after a few
 gradient steps.  This is called generalized EM.  If we take just one gradient step, it's
-gradient ascent on $\mathcal{L}$.[ref]The gradient of the M step's objective with respect to
+gradient ascent on $\mathcal{L}$.[ref]The gradient of the M-step's objective with respect to
 $\theta'$, evaluated at $\theta' = \theta$, is exactly $\nabla \mathcal{L}(\theta)$.[/ref]
 
 ## Example: learning to reason
@@ -221,10 +221,10 @@ one.[/ref]  In this case, $X_i$ is a
 rationale followed by an answer to question $i$, and $g_i$ checks whether the answer is
 correct; there may be more than one correct answer, and many ways to reach each one.  (Everything is conditioned on the question, which I'll leave implicit.)
 
-- **E step:** <span data-star="e">Sample rationales, and keep those that reach a correct answer</span>.  This is
+- **E-step:** <span data-star="e">Sample rationales, and keep those that reach a correct answer</span>.  This is
   rejection sampling from $p_\theta(\cdot \mid g_i(X_i) = 1)$.
 
-- **M step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
+- **M-step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
   don't solve it optimally.
 
 <div id="star-figure"></div>
