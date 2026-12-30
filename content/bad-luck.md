@@ -266,7 +266,7 @@ The geometry tells us what the wrong baseline costs. If $b^*(x)$ is the best slo
 $$
 \begin{aligned}
 &\bigl( b(x) - b^*(x) \bigr)^2 \\
-&\quad \cdot \E\!\left[ \left\| \nabla \log p_\theta(Y \mid X) \right\|^2 \middle| X = x \right]
+&\quad \cdot \E\bigl[ \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \bigr]
 \end{aligned}
 $$
 
