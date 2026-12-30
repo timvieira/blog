@@ -143,9 +143,6 @@ so $\theta = \mu$.  (We'll try another distribution [below](#the-model-matters).
 
 - **M-step:** <span data-cap="m">Set $\mu$ to the average of all the finishing times</span>, observed and imputed.
 
-In the figure, time is on a log scale, which makes the model a hill with its peak at $\mu$.[ref]The hill is
-the density of $\log X_i$, which is $\frac{x}{\mu} e^{-x/\mu}$ at $\log x$.  It depends only on $x/\mu$, so on a log scale, changing $\mu$ slides it without changing its shape.[/ref]
-
 <div id="cap-figure"></div>
 
 The model is bootstrapping: it learns partly from its own predictions.  Each time it predicts
@@ -168,12 +165,13 @@ exponential, e.g., $\log X_i$ might be Gaussian, which makes $X_i$ **log-normal*
 model under [the race](#cap-figure) from <a href="#cap-figure" data-model="expo">exponential</a> to
 <a href="#cap-figure" data-model="logn">log-normal</a>: the runs are the same, but the predictions change, and so does the average.
 
-The exponential has one parameter, so all it can do is slide its hill.  The log-normal has two: the mean
-$m$ and the standard deviation $s$ of $\log X_i$, so $\theta = (m, s)$.  Its hill can slide *and* stretch.  That lets the finished
-runs say something about how long the tail is.
+The exponential has one parameter, its average $\mu$, so its spread is always tied to its average.  The log-normal has two,
+$\theta = (\mu, s)$, where $s$ is the standard deviation of $\log X_i$.  It can change its shape as well as
+its average, so the finished runs get to say something about how long the tail is.
 
 The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$.  The
-M-step fits a Gaussian to the logs of the finishing times.  There's no formula for where it ends
+M-step fits a Gaussian to the logs of the finishing times, with mean $m$ and standard deviation $s$, which makes the
+average $\mu = e^{m + s^2/2}$.  There's no formula for where it ends
 up this time, so we really do need to iterate.
 
 Here's what the two models say about 200,000 simulated runs.  They're actually log-normal, and 34% of them timed
