@@ -2,6 +2,7 @@ title: Control Variates Are Just Linear Regression
 date: 2026-12-29
 comments: true
 status: draft
+ai: true
 tags: statistics, sampling, Monte-Carlo, variance-reduction, interactive
 
 <macros>

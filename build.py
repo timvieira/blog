@@ -761,6 +761,7 @@ def process_post(filepath):
         "url": url,
         "old_url": old_url,
         "draft": is_draft,
+        "ai": meta.get("ai", "").lower() == "true",    # says so in the banner of a draft
         "tex_macros": tex_macros,
         "symbol_defs": json.dumps({f"sym-{i}": {"tex": tex, "html": render_markdown(d)}
                                    for i, (tex, d) in enumerate(symbols)},

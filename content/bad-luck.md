@@ -2,6 +2,7 @@ title: How to Think About Bad Luck
 date: 2026-12-30
 comments: true
 status: draft
+ai: true
 tags: statistics, sampling, Monte-Carlo, variance-reduction, reinforcement-learning, interactive
 
 <macros>

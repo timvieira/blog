@@ -34,6 +34,7 @@ Supported fields:
 | `date`         | yes      | Publication date (`YYYY-MM-DD`)                      |
 | `tags`         | no       | Comma-separated list of tags                         |
 | `status`       | no       | Set to `draft` to exclude from the main archive      |
+| `ai`           | no       | `true` if drafted extensively with AI; a draft's banner says so |
 | `external_url` | no       | Link to external content instead of rendering a page |
 
 ## Body features

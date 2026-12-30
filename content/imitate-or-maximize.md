@@ -2,6 +2,7 @@ title: Imitate Your Successes or Maximize Your Reward?
 date: 2026-12-30
 comments: true
 status: draft
+ai: true
 tags: machine-learning, reinforcement-learning, statistics
 
 <macros>

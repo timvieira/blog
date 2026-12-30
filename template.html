@@ -11,6 +11,10 @@
   <meta name="author" content="{{ author }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% if (post is defined and post.draft) or heading is defined %}<meta name="robots" content="noindex">{% endif %}
+  {% if post is defined and post.draft %}<style>
+    .draft-banner{box-sizing:border-box;max-width:720px;margin:0 0 30px;padding:11px 16px;border:2.5px solid var(--ink,#16130f);background:#f6b417;color:var(--ink,#16130f);font-size:16px;line-height:1.45}
+    .draft-banner b{margin-right:8px;font:900 15px/1 Jost,Futura,'Avenir Next','Century Gothic',sans-serif;letter-spacing:.09em;text-transform:uppercase}
+  </style>{% endif %}
   {% if post is defined and post.external_url %}<link rel="canonical" href="{{ post.external_url }}">{% endif %}
   {% if page_type == "article" and not (post.head is defined and 'og:image' in post.head) %}
   <meta property="og:type" content="article">
@@ -111,6 +115,7 @@
       </div>
     </header>
     <div class="entry-content">
+      {% if post.draft %}<aside class="draft-banner" aria-label="Draft"><b>Draft</b> <span>This post is still being written. It may have mistakes, and it will change.{% if post.ai %} It has been drafted extensively with AI.{% endif %}</span></aside>{% endif %}
       {{ post.content }}
     {% if post.tail is not defined %}</div>{% endif %}{# a framed page brings its own #}
     {% if post.bibtex %}

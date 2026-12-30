@@ -2,6 +2,7 @@ title: Discrete KL Divergence: N-gram Distillation
 date: 2026-03-13
 tags: statistics, machine-learning, probability, interactive
 status: draft
+ai: true
 comments: true
 todo: The reverse KL covariance scatter plot (third column in each panel row) needs work — not yet clearly communicating Cov_q[φ, log(q/p)] → 0 as the reverse KL first-order optimality condition. Try different visualizations (bar chart, conditional excess, etc.) or rethink the layout.
 

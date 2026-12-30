@@ -2,6 +2,7 @@ title: The Simple Idea Behind EM
 date: 2019-11-20
 comments: true
 status: draft
+ai: true
 tags: machine-learning, statistics, rant
 
 $$

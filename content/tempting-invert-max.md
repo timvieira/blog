@@ -2,6 +2,7 @@ title: A Tempting Algorithm for Inverting Max
 date: 2017-08-15
 comments: true
 status: draft
+ai: true
 tags: algorithms, failed-ideas
 
 **The problem:** Given a vector $\boldsymbol{x} \in \mathbb{R}^n$ with no ties,
