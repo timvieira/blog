@@ -892,6 +892,37 @@ we're back to being wrong about the mean.[ref]You could fix that by centering $g
 two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
 just removing noise.[/ref]
 
+### Keep the batches stable
+
+Here's another way to say all of this: we want every batch to look like every other batch. If they do, then what changes from one step to the next is mostly the model, and not the luck of the draw.
+
+Batches are lumpier than you'd think, because we make several attempts at each task. Suppose that a batch has $n$ tasks, with $M$ attempts at each. The variance of its average reward is
+
+$$
+\frac{1}{n} \underbrace{\Var[v(X)]}_{\text{draw}} + \frac{1}{n M} \underbrace{\E[v(X) \, (1 - v(X))]}_{\text{attempt}}
+$$
+
+More attempts only help with the second term. Take model A from above, with a true pass rate of 60%, and batches of 64 attempts (the $\pm$ is one standard deviation):
+
+| Batch | Pass rate |
+|---|---:|
+| 64 tasks, 1 attempt each | $60 \pm 6\%$ |
+| 8 tasks, 8 attempts each | $60 \pm 12\%$ |
+| 4 easy and 4 hard tasks, 8 attempts each | $60 \pm 5\%$ |
+
+There are two ways to get stable batches. You can *adjust* for the difficulty of the batch that you got, which is the control variate. Or you can *build* every batch with the same mix, as in the last row. That's
+called stratified sampling. They remove the same luck, one after the fact and one before it. In this example, adjusting the second row gets you to $\pm 5\%$, too.
+
+For the gradient, you may want both. A baseline makes each task's gradient less noisy, but different tasks still pull the model in different directions, and a baseline can't do anything about which ones are in the batch:
+
+$$
+\begin{aligned}
+\Var[\text{gradient}]
+&= \underbrace{\E\bigl[ \Var[\text{gradient} \mid X] \bigr]}_{\text{a baseline helps}} \\
+&+ \underbrace{\Var\bigl[ \E[\text{gradient} \mid X] \bigr]}_{\text{a stable mix helps}}
+\end{aligned}
+$$
+
 ### Data quality is the same question
 
 A lot of the work in pretraining goes into deciding which data is worth training on. That's this problem again. Some of the web is like the impossible task: hard to predict, with nothing
