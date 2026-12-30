@@ -169,7 +169,8 @@ The exponential has one parameter, its average $\mu$, so its spread is always ti
 $\theta = (\mu, s)$, where $s$ is the standard deviation of $\log X_i$.  It can change its shape as well as
 its average, so the finished runs get to say something about how long the tail is.
 
-The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$.  The
+The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$
+([here's how to sample from a truncated distribution](/blog/generating-truncated-random-variates/)).  The
 M-step fits a Gaussian to the logs of the finishing times, with mean $m$ and standard deviation $s$, which makes the
 average $\mu = e^{m + s^2/2}$.  There's no formula for where it ends
 up this time, so we really do need to iterate.
