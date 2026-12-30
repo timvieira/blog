@@ -1,6 +1,6 @@
 // The figure in "Control Variates Are Just Linear Regression", two views of one slope. Samples: fit a line, then slide each point (g, f) along the slope to
 // g = 0, where it lands at f - lambda g. Triangle: f - lambda g slides along a line, on a leash whose length is its
-// standard deviation. The critter stands at the fitted slope, which tends to the best one, the foot of the perpendicular, as n grows.
+// standard deviation. The critter stands at the fitted slope, which tends to the best one, the foot of the perpendicular, as M grows.
 // Units: sd(f) = sd(g) = 1, so the best slope is the correlation. No libraries.
 (() => {
 const root = document.getElementById('cv-figure'); if (!root) return;
@@ -14,7 +14,7 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .cv-row input{width:100%;margin:0;accent-color:#d4261c}.cv-row output{text-align:right;font-variant-numeric:tabular-nums}
 .cv-say{margin:8px 0 0;font-size:16px;min-height:3.2em}#cv-figure button{margin-top:12px}` }));
 root.innerHTML = `<div class="cv-two"><canvas class="cv-dots" role="img" aria-label="A scatter plot of samples of g and f, with a line through their average. Each sample slides along the slope of the line to where g is zero. The landing spots are least spread out at the regression slope."></canvas><canvas class="cv-tri" role="img" aria-label="A critter stands on a horizontal line of estimators, tied to the origin by a leash. The leash is shortest where it meets the line at a right angle."></canvas></div>
-<label class="cv-row"><span>samples <i>n</i></span><input type="range" data-k="n" min="0" max="1" step="0.005" value="0.15"><output></output></label>
+<label class="cv-row"><span>samples <i>M</i></span><input type="range" data-k="n" min="0" max="1" step="0.005" value="0.15"><output></output></label>
 <label class="cv-row"><span>slope <i>λ</i></span><input type="range" data-k="l" min="-2" max="2" step="0.01" value="0"><output></output></label>
 <label class="cv-row"><span>correlation <i>ρ</i></span><input type="range" data-k="r" min="-0.95" max="0.95" step="0.01" value="0.8"><output></output></label>
 <p class="cv-say" aria-live="polite"></p><button type="button" data-do="new">New sample</button> <button type="button" data-do="fit">Fit the line</button>`;

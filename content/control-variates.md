@@ -33,27 +33,30 @@ up to several control variates at once, and take a serious look at luck in reinf
 
 ## The regression
 
-Let $X_1, \ldots, X_n \simiid p$. The Monte Carlo estimator of $\mu$ is the sample average of $f$, and we can
+Let $X^{(1)}, \ldots, X^{(M)} \simiid p$. The Monte Carlo estimator of $\mu$ is the sample average of $f$, and we can
 compute the sample average of $g$, too:
 
 $$
 \begin{aligned}
-\muhat{MC} \defeq \bar{f} &\defeq \frac{1}{n} \sum_{i=1}^n f(X_i) \\
-\bar{g} &\defeq \frac{1}{n} \sum_{i=1}^n g(X_i)
+\muhat{MC} \defeq \bar{f} &\defeq \frac{1}{M} \sum_{m=1}^M f(X^{(m)}) \\
+\bar{g} &\defeq \frac{1}{M} \sum_{m=1}^M g(X^{(m)})
 \end{aligned}
 $$
 
-Plot the points $(g(X_i), f(X_i))$, and fit a line by least squares:
+Plot the points $(g(X^{(m)}), f(X^{(m)}))$, and fit a line by least squares:
 
 $$
-(\widehat{\alpha}, \widehat{\lambda}) \defeq \underset{\alpha, \lambda}{\operatorname{argmin}} \sum_{i=1}^n \big( f(X_i) - \alpha - \lambda \, g(X_i) \big)^2
+\begin{aligned}
+&(\widehat{\alpha}, \widehat{\lambda}) \defeq \\
+&\quad \underset{\alpha, \lambda}{\operatorname{argmin}} \sum_{m=1}^M \Big( f(X^{(m)}) - \alpha - \lambda \, g(X^{(m)}) \Big)^2
+\end{aligned}
 $$
 
 The solution is
 
 $$
 \begin{aligned}
-\widehat{\lambda} &= \frac{\sum_{i=1}^n \big(f(X_i) - \bar{f}\big) \big(g(X_i) - \bar{g}\big)}{\sum_{i=1}^n \big(g(X_i) - \bar{g}\big)^2} \\[4pt]
+\widehat{\lambda} &= \frac{\sum_{m=1}^M \big(f(X^{(m)}) - \bar{f}\big) \big(g(X^{(m)}) - \bar{g}\big)}{\sum_{m=1}^M \big(g(X^{(m)}) - \bar{g}\big)^2} \\[4pt]
 \widehat{\alpha} &= \bar{f} - \widehat{\lambda} \, \bar{g}
 \end{aligned}
 $$
@@ -75,7 +78,7 @@ f.mean()                                 # plain Monte Carlo
 slope, intercept = np.polyfit(g, f, 1)   # the intercept is the better estimate
 ```
 
-With $n=100$, the intercept's variance is about 60 times smaller than plain Monte
+With $M=100$, the intercept's variance is about 60 times smaller than plain Monte
 Carlo's. We'd need about 6,000 samples to do as well without $g$.
 
 ## The geometry
@@ -83,14 +86,17 @@ Carlo's. We'd need about 6,000 samples to do as well without $g$.
 Why is regression the right thing to do? For any fixed $\lambda \in \mathbb{R}$, consider the estimator
 
 $$
-\widehat{\mu}_\lambda \defeq \bar{f} - \lambda \, \bar{g} = \frac{1}{n} \sum_{i=1}^n \big( f(X_i) - \lambda \, g(X_i) \big)
+\begin{aligned}
+\widehat{\mu}_\lambda &\defeq \bar{f} - \lambda \, \bar{g} \\
+&= \frac{1}{M} \sum_{m=1}^M \big( f(X^{(m)}) - \lambda \, g(X^{(m)}) \big)
+\end{aligned}
 $$
 
 It's unbiased, because $\E[\widehat{\mu}_\lambda] = \mu - \lambda \, \E[g(X)] = \mu$. So
 there's a whole line of unbiased estimators, and $\lambda = 0$ is plain Monte Carlo. We want the one with the least variance:
 
 $$
-\Var[\widehat{\mu}_\lambda] = \tfrac{1}{n} \Var[f(X) - \lambda \, g(X)]
+\Var[\widehat{\mu}_\lambda] = \tfrac{1}{M} \Var[f(X) - \lambda \, g(X)]
 $$
 
 Now, picture the random variables $f(X) - \mu$ and $g(X)$ as arrows, with covariance as the inner product. Then,
@@ -104,9 +110,9 @@ Its distance to the origin is its standard deviation. So, **the best estimator i
 the point on the line that's closest to the origin**, and we find it by dropping a
 perpendicular.
 
-We can see the same thing in the samples. Fit a line to the points $(g(X_i), f(X_i))$, then
+We can see the same thing in the samples. Fit a line to the points $(g(X^{(m)}), f(X^{(m)}))$, then
 slide each point along the slope until it reaches the vertical axis. It lands at
-$f(X_i) - \widehat{\lambda} \, g(X_i)$. Least squares picks the slope that makes the landing
+$f(X^{(m)}) - \widehat{\lambda} \, g(X^{(m)})$. Least squares picks the slope that makes the landing
 spots as tightly packed as possible.[ref]The variance of the landing spots is the mean
 squared residual, which is what least squares minimizes.[/ref] That's the shortest
 distance to the origin, *as measured by the sample*. With more samples, the
@@ -196,7 +202,7 @@ $$
 \E[\muhat{CV}] - \mu = -\E[\widehat{\lambda} \, \bar{g}] = -\Cov[\widehat{\lambda}, \bar{g}]
 $$
 
-Under mild conditions, the bias is $\mathcal{O}(1/n)$, while the standard error is $\mathcal{O}(1/\sqrt{n})$, so it's usually fine.
+Under mild conditions, the bias is $\mathcal{O}(1/M)$, while the standard error is $\mathcal{O}(1/\sqrt{M})$, so it's usually fine.
 
 **Use a pilot sample.** Fit the slope, $\widehat{\lambda}_{\text{pilot}}$, on separate samples, then freeze it:
 
@@ -211,8 +217,8 @@ A bad pilot costs variance, never bias:
 $$
 \begin{aligned}
 \Var[\muhat{pilot}]
-= &\tfrac{1}{n} (1 - \rho^2) \, \Var[f(X)] \\
-{}+{} &\tfrac{1}{n} \E\!\big[(\widehat{\lambda}_{\text{pilot}} - \lambda^*)^2\big] \, \Var[g(X)]
+= &\tfrac{1}{M} (1 - \rho^2) \, \Var[f(X)] \\
+{}+{} &\tfrac{1}{M} \E\!\big[(\widehat{\lambda}_{\text{pilot}} - \lambda^*)^2\big] \, \Var[g(X)]
 \end{aligned}
 $$
 
@@ -234,12 +240,12 @@ $\widehat{\lambda}_{\text{pilot}}$ is fixed, so the variance is the one we alrea
 
 </details>
 
-**Split the samples.** Cut the samples into two halves, and fit a slope on each half. Use each slope on the *other* half, and average:
+**Split the samples.** Cut the samples into two halves, $A$ and $B$, and fit a slope on each half. Use each slope on the *other* half, and average:
 
 $$
 \begin{aligned}
-\muhat{split} \defeq \tfrac{1}{2} \Big( &\bar{f}^{(1)} - \widehat{\lambda}^{(2)} \, \bar{g}^{(1)} \\
-{}+{} &\bar{f}^{(2)} - \widehat{\lambda}^{(1)} \, \bar{g}^{(2)} \Big)
+\muhat{split} \defeq \tfrac{1}{2} \Big( &\bar{f}_A - \widehat{\lambda}_B \, \bar{g}_A \\
+{}+{} &\bar{f}_B - \widehat{\lambda}_A \, \bar{g}_B \Big)
 \end{aligned}
 $$
 
@@ -292,7 +298,7 @@ can compute means, variances, and covariances of sums over a review with dynamic
 
 > This movie was brilliant and charming. The plot was so brilliant.
 
-In the scatter plot below, each point is a review, $X_i$, plotted at $(g(X_i), f(X_i))$. The plot has a peculiar feature: since $f(x) = -\log(1 + g(x))$,
+In the scatter plot below, each point is a review, $X^{(m)}$, plotted at $(g(X^{(m)}), f(X^{(m)}))$. The plot has a peculiar feature: since $f(x) = -\log(1 + g(x))$,
 *every point is on the same curve*. The only thing that changes with $p$ and $q$ is where on the curve
 the points fall.
 
@@ -325,7 +331,7 @@ have enormous ratios. They pull the regression line flat, but the tangent ignore
 sends them flying.
 
 **The outliers aren't flukes.** Look at the review with the largest ratio. It's usually a long, negative one.
-The tuned model rarely writes those, but the base model writes them all the time, so $r(X_i)$ is huge. We saw the same
+The tuned model rarely writes those, but the base model writes them all the time, so $r(X^{(m)})$ is huge. We saw the same
 thing in real language models
 ([Amini et al., 2025](https://arxiv.org/abs/2504.10637)), where the outliers were often negative
 reviews that the model liked before it was tuned to be positive.
@@ -398,7 +404,7 @@ and after tuning it to write positive reviews. The standard deviation of $k_3$ w
 the estimated best slope did about the same as plain Monte Carlo. With a pair of 7B models, $k_3$ failed
 differently: its standard deviation was the same as plain Monte Carlo's, but its estimate was too low.[ref]One way
 that this can happen: if none of your samples have a large ratio, then their average,
-$\bar{r} \defeq \frac{1}{n} \sum_i r(X_i)$, is close to zero, and $k_3$ comes out too low by about one. In that experiment, we used half
+$\bar{r} \defeq \frac{1}{M} \sum_m r(X^{(m)})$, is close to zero, and $k_3$ comes out too low by about one. In that experiment, we used half
 precision, which may also have played a role. It's worth checking that $\bar{r}$ is close to one before you trust $k_3$.[/ref]
 
 ### Go token by token
@@ -474,12 +480,12 @@ divergence, which can come out negative ([Yang et al., 2026](https://arxiv.org/a
 ## More than one control variate
 
 If one is good, are more better? Suppose we have $k$ functions, and stack them into a vector,
-$\boldsymbol{g}(X) \defeq (g_1(X), \ldots, g_k(X))$, with $\E[\boldsymbol{g}(X)] = \boldsymbol{0}$. This is multiple regression: put $g_j(X_i)$ in row $i$ and column $j$ of a matrix, add a column of ones, and
+$\boldsymbol{g}(X) \defeq (g_1(X), \ldots, g_k(X))$, with $\E[\boldsymbol{g}(X)] = \boldsymbol{0}$. This is multiple regression: put $g_j(X^{(m)})$ in row $m$ and column $j$ of a matrix, add a column of ones, and
 report the intercept.
 
 ```python
 def control_variates(f, G):
-    # f[i] = f(X_i) and G[i,j] = g_j(X_i), where E[g_j(X)] = 0
+    # f[m] = f(X^(m)) and G[m,j] = g_j(X^(m)), where E[g_j(X)] = 0
     A = np.column_stack([np.ones(len(f)), G])
     return np.linalg.lstsq(A, f, rcond=None)[0][0]
 ```
@@ -548,22 +554,22 @@ Some things to know, all familiar from regression:
   token its own slope. For our movie reviews, that lowers the variance by less than 2 percent more, because one
   slope is already about right for all of them.
 - **You have to estimate the slopes.** Each slope adds noise. If everything is jointly Gaussian,
-  fitting $k$ slopes to $n$ samples inflates the variance by $\frac{n-2}{n-k-2}$
+  fitting $k$ slopes to $M$ samples inflates the variance by $\frac{M-2}{M-k-2}$
   ([Lavenberg & Welch, 1981](https://doi.org/10.1287/mnsc.27.3.322)). That's nothing when
-  $k \ll n$ and a catastrophe when $k \approx n$. This is overfitting, and the usual remedies
+  $k \ll M$ and a catastrophe when $k \approx M$. This is overfitting, and the usual remedies
   apply, such as ridge regression
   ([Geffner & Domke, 2018](https://proceedings.neurips.cc/paper_files/paper/2018/file/dead35fa1512ad67301d09326177c42f-Paper.pdf)).
 
-**It's also a reweighting.** The intercept is linear in the values $f(X_i)$, so we can write it as
-$\sum_i w_i \, f(X_i)$, where the weights depend only on the controls, $g_j(X_i)$. If $\boldsymbol{A}$ is the matrix from the code, with rows
-$(1, \boldsymbol{g}(X_i)^\top)$, then the weights are
+**It's also a reweighting.** The intercept is linear in the values $f(X^{(m)})$, so we can write it as
+$\sum_m w_m \, f(X^{(m)})$, where the weights depend only on the controls, $g_j(X^{(m)})$. If $\boldsymbol{A}$ is the matrix from the code, with rows
+$(1, \boldsymbol{g}(X^{(m)})^\top)$, then the weights are
 
 $$
 \boldsymbol{w} = \boldsymbol{A} \, (\boldsymbol{A}^\top \boldsymbol{A})^{-1} \boldsymbol{e}_1
 $$
 
 where $\boldsymbol{e}_1 = (1, 0, \ldots, 0)^\top$. Since $\boldsymbol{A}^\top \boldsymbol{w} = \boldsymbol{e}_1$, the weights sum to one, and they make
-every control's average come out exactly right: $\sum_i w_i \, g_j(X_i) = 0$. So you can
+every control's average come out exactly right: $\sum_m w_m \, g_j(X^{(m)}) = 0$. So you can
 compute them once and reuse them for as many $f$'s as you like.
 
 ## Worked example: luck in reinforcement learning
@@ -687,17 +693,17 @@ model has mastered. **What's left is the tasks in between, where the outcome is 
 
 ### Where do the expectations come from?
 
-**From other attempts.** Draw one task, $I$, and make $k$ attempts at it, $Y_1, \ldots, Y_k \simiid p_\theta(\cdot \mid I)$. Grade each attempt against the average of the others:
+**From other attempts.** Draw one task, $I$, and make $M$ attempts at it, $Y^{(1)}, \ldots, Y^{(M)} \simiid p_\theta(\cdot \mid I)$. Grade each attempt against the average of the others:
 
 $$
-B_j \defeq \frac{1}{k-1} \sum_{j' \neq j} r(I, Y_{j'})
+B^{(m)} \defeq \frac{1}{M-1} \sum_{m' \neq m} r(I, Y^{(m')})
 $$
 
-Given the task, $B_j$ is an unbiased estimate of $v(I)$, and it's independent of $Y_j$, the attempt being graded, so the gradient stays unbiased. This leave-one-out
+Given the task, $B^{(m)}$ is an unbiased estimate of $v(I)$, and it's independent of $Y^{(m)}$, the attempt being graded, so the gradient stays unbiased. This leave-one-out
 baseline is used by RLOO ([Ahmadian et al., 2024](https://arxiv.org/abs/2402.14740)), and GRPO
-([Shao et al., 2024](https://arxiv.org/abs/2402.03300)) uses a close relative.[ref]GRPO subtracts the average of all $k$ rewards, including the one being
-graded, which just shrinks the update by a factor of $1 - \frac{1}{k}$. It also divides by the
-standard deviation of the rewards, which isn't a control variate: it changes how much each task counts.[/ref] In our example, with skill 0 and $k = 4$, the average noise is $0.11$, compared to $0.08$ if we knew
+([Shao et al., 2024](https://arxiv.org/abs/2402.03300)) uses a close relative.[ref]GRPO subtracts the average of all $M$ rewards, including the one being
+graded, which just shrinks the update by a factor of $1 - \frac{1}{M}$. It also divides by the
+standard deviation of the rewards, which isn't a control variate: it changes how much each task counts.[/ref] In our example, with skill 0 and $M = 4$, the average noise is $0.11$, compared to $0.08$ if we knew
 $v(I)$ and $0.20$ with a shared baseline.
 
 **From the difficulty of the task.** With only a few attempts, the average of the others is itself a matter of luck. But other tasks can help. Suppose each task has a difficulty score, $d(i)$, such as
@@ -739,25 +745,25 @@ exactly on the foot.
 $g(X) = \nabla \log p_\theta(X)$, and the baseline is the slope.
 
 **Self-normalized importance sampling.** In
-[importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X_1, \ldots, X_n \simiid q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
+[importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X^{(1)}, \ldots, X^{(M)} \simiid q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
 $\E_{X \sim q}[w(X)] = 1$, we have a free control variate, $w(X) - 1$. Dividing by the sum of the weights
 uses it. The self-normalized estimate is
 
 $$
-\widehat{\mu} \defeq \frac{\sum_i w(X_i) \, f(X_i)}{\sum_i w(X_i)}
+\widehat{\mu} \defeq \frac{\sum_m w(X^{(m)}) \, f(X^{(m)})}{\sum_m w(X^{(m)})}
 $$
 
-Multiply through by the denominator, divide by $n$, and rearrange:
+Multiply through by the denominator, divide by $M$, and rearrange:
 
 $$
 \begin{aligned}
-\widehat{\mu} &= \frac{1}{n} \sum_{i=1}^n w(X_i) \, f(X_i) \\
-&- \widehat{\mu} \cdot \frac{1}{n} \sum_{i=1}^n \big( w(X_i) - 1 \big)
+\widehat{\mu} &= \frac{1}{M} \sum_{m=1}^M w(X^{(m)}) \, f(X^{(m)}) \\
+&- \widehat{\mu} \cdot \frac{1}{M} \sum_{m=1}^M \big( w(X^{(m)}) - 1 \big)
 \end{aligned}
 $$
 
 The slope is $\widehat{\mu}$ itself! That's a strange choice, and it's generally
-not the best one. If $p$ and $q$ are both normalized, regressing $w(X_i) \, f(X_i)$ on $w(X_i) - 1$ typically does
+not the best one. If $p$ and $q$ are both normalized, regressing $w(X^{(m)}) \, f(X^{(m)})$ on $w(X^{(m)}) - 1$ typically does
 better, except when estimating small probabilities
 ([Hesterberg, 1995](https://doi.org/10.1080/00401706.1995.10484303)).
 
