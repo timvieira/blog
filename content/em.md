@@ -179,6 +179,7 @@ parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
   is the fraction of points that are red.
 
 <div id="em-figure"></div>
+<script defer src="/blog/js/play-bar.js"></script>
 <script defer src="/blog/js/em.js"></script>
 
 ## From MCEM to EM

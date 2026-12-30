@@ -4,19 +4,16 @@
 const root = document.getElementById('em-figure'); if (!root) return;
 const CSS = `
 #em-figure{margin:2em 0 2.2em;clear:both}
-.em-stage{position:relative;height:430px;border-top:4px solid var(--ink,#14110f);border-bottom:4px solid var(--ink,#14110f)}
+.em-stage{position:relative;height:430px}
 .em-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .em-say{display:grid;text-align:left;min-height:3em;margin:14px 0 12px;line-height:1.5}.em-say>span{grid-area:1/1;visibility:hidden}.em-say>span.on{visibility:visible}
-.em-bar{display:flex;flex-wrap:wrap;gap:10px 14px}.em-bar>div{display:flex}
-.em-bar button{font:inherit;font-size:15px;line-height:1.2;min-height:44px;padding:8px 10px;margin:0 0 0 -1.5px;color:var(--ink,#14110f);background:#fffdf6;border:1.5px solid var(--ink,#14110f);border-radius:0;cursor:pointer}.em-bar button:first-child{margin-left:0}
-.em-bar button:hover{background:#e2d6b8}.em-bar button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}.em-bar [data-do=play]{min-width:64px}
 [data-em]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-em].on{background-size:100% 42%}
 @media(max-width:735px){.em-stage{height:380px}}
 `;
 const HTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Small critters stand along a line. A red and a blue critter each ride a hill. The small ones take on red or blue depending on the hills, then the hills move to fit the colors, again and again. Below, the track of where the two hills have been."></canvas></div>
+${PlayBar.html({ label: 'Position in the animation', sets: '<div class="pb-set" role="group" aria-label="E-step"><span>E-step</span><button type="button" data-m="one" aria-pressed="true" title="Sample once">sampled</button><button type="button" data-m="exact" aria-pressed="false" title="Work out the average">exact</button></div><div class="pb-set"><button type="button" data-do="new" aria-label="New data" title="New data">'+PlayBar.DIE+'</button></div>' })}
 <div class="em-say"><span data-k="start">Everybody knows where they stand, but not their color. The two hills are an initial guess of $\theta$.</span><span data-k="e-one">E-step: sample a color for each point.</span><span data-k="e-exact">E-step: no sampling, each point is part red and part blue.</span><span data-k="m-one">M-step: move each hill toward the average of its points. The steps shrink over time, so that the hills settle down.</span><span data-k="m-exact">M-step: move each hill to the average of its points.</span><span data-k="d-one">The hills have settled down. The dashed lines are where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
-<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E-step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>
 `;
 root.innerHTML = HTML; document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 // The page's own math first (it loads what \\boldsymbol needs), then ours.
@@ -47,12 +44,13 @@ function restart() { run = simulate(data, th0, mode, seed + 7); at = 0; u = 0; t
 function fresh(s, th) { seed = s; data = draw(s); const r = rng(s + 1); th0 = th || (() => { const a = (r() * 2 - 1) * 3.6; return { p: .5, r: a, b: clamp(a + (r() < .5 ? -1 : 1) * (.8 + r()), -4.3, 4.3) }; })(); goal = best(data, th0); restart(); }
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-em]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
 function tell() { const ph = phase(), k = ph === 'e' || ph === 'm' ? ph + '-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.em === ph && (ph !== 'e' || mode === 'one'))); }
-const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
+const seek = () => PlayBar.seek(root, at + Math.min(1, u), end() + 1), name = () => { PlayBar.show(root, playing, at === end()); seek(); }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
-  paint(); tell(); if (playing || stepping) wake(); }
+  paint(); tell(); seek(); if (playing || stepping) wake(); }
 const play = on => { playing = on; stepping = false; name(); wake(); }, begin = () => { if (calm) u = 1; play(!calm); };
 btn('play').onclick = () => { if (at === end()) { restart(); play(true); } else { if (u >= 1) { at++; u = 0; } play(!playing); } };
+PlayBar.scrub(root, v => { playing = stepping = resume = false; at = Math.min(Math.floor(v), end()); u = Math.min(1, v - at); name(); paint(); tell(); });
 btn('step').onclick = () => { if (at === end()) return; if (u >= 1 || calm || at === 0) { at++; u = 0; } playing = false; if (calm) u = 1; else stepping = true; name(); wake(); };
 btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
 root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach(q => q.setAttribute('aria-pressed', q === b)); restart(); begin(); }; });
@@ -104,8 +102,8 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 @media(max-width:735px){.star-stage{height:340px}}` }));
 root.innerHTML = String.raw`
 <div class="em-stage star-stage"><canvas role="img" aria-label="Critters walk from a question along branching paths to four doors, two of which are right answers. Those at a wrong door drop out. The paths of the others get wider, and in the next round more critters find a right door."></canvas><div class="star-p"><b></b>chance of a right answer</div></div>
-<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The more fibers a path has, the more likely the model is to take it.</span><span data-k="e">E-step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M-step: refit the model, part of the way. The ones we kept add fibers along their paths, and some old fibers drop out.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>
-<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New model</button></div></div>`;
+${PlayBar.html({ label: 'Position in the animation', sets: '<div class="pb-set"><button type="button" data-do="new" aria-label="New model" title="New model">'+PlayBar.DIE+'</button></div>' })}
+<div class="em-say"><span data-k="start">Each path is a rationale, and the yellow doors are right answers. The more fibers a path has, the more likely the model is to take it.</span><span data-k="e">E-step: sample rationales, and keep those that reach a right answer.</span><span data-k="m">M-step: refit the model, part of the way. The ones we kept add fibers along their paths, and some old fibers drop out.</span><span data-k="none">Nobody made it, so there is nothing to fit.</span><span data-k="done">Now nearly every rationale reaches a right answer.</span><span data-k="stop">That was the last round.</span></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), pct = root.querySelector('.star-p b');
 
 // ---------- the algorithm ----------
@@ -124,12 +122,13 @@ const dur = () => at === 0 ? 1.6 : at === end() ? 1 : (at % 2 ? 4.2 : 2.3) / (st
 const restart = () => { run = simulate(th0, STEP, seed + 5); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; th0 = model(rng(s)); restart(); };
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-star]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
 function tell() { const ph = phase(), k = ph === 'm' ? (round().kept.length ? 'm' : 'none') : ph === 'done' && success(final()) < .9 ? 'stop' : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.star === ph)); }
-const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
+const seek = () => PlayBar.seek(root, at + Math.min(1, u), end() + 1), name = () => { PlayBar.show(root, playing, at === end()); seek(); }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
-  paint(); tell(); if (playing || stepping) wake(); }
+  paint(); tell(); seek(); if (playing || stepping) wake(); }
 const play = on => { playing = on; stepping = false; name(); wake(); }, begin = () => { if (calm) u = 1; play(!calm); };
 btn('play').onclick = () => { if (at === end()) { restart(); play(true); } else { if (u >= 1) { at++; u = 0; } play(!playing); } };
+PlayBar.scrub(root, v => { playing = stepping = resume = false; at = Math.min(Math.floor(v), end()); u = Math.min(1, v - at); name(); paint(); tell(); });
 btn('step').onclick = () => { if (at === end()) return; if (u >= 1 || calm || at === 0) { at++; u = 0; } playing = false; if (calm) u = 1; else stepping = true; name(); wake(); };
 btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
 
@@ -182,8 +181,8 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 [data-cap]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-cap].on{background-size:100% 42%}` }));
 root.innerHTML = String.raw`
 <div class="em-stage"><canvas role="img" aria-label="Critters race in lanes, one for each run. Blue ones finish. Red ones are stopped at a gate, the time limit. Below them is the model, a curve. Its tail past the gate predicts finishing times for the red ones, who run on to them. Then all the times drop into the model and it stretches to fit them, again and again."></canvas></div>
-<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E-step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E-step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m-one">M-step: refit the model to all the finishing times, including the ones that it just predicted. The steps shrink over time, so that it settles down.</span><span data-k="m-exact">M-step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">The model has settled down. The dashed line is where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>
-<div class="em-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button><button type="button" data-do="new">New data</button></div><div role="group" aria-label="E-step"><button type="button" data-m="one" aria-pressed="true">One sample</button><button type="button" data-m="exact" aria-pressed="false">Exact</button></div></div>`;
+${PlayBar.html({ label: 'Position in the animation', sets: '<div class="pb-set" role="group" aria-label="E-step"><span>E-step</span><button type="button" data-m="one" aria-pressed="true" title="Sample once">sampled</button><button type="button" data-m="exact" aria-pressed="false" title="Work out the average">exact</button></div><div class="pb-set"><button type="button" data-do="new" aria-label="New data" title="New data">'+PlayBar.DIE+'</button></div>' })}
+<div class="em-say"><span data-k="start">The blue runs finished. The red ones hit the time limit, so we know only that they would have taken longer. Below is the model, first fitted as if they had finished right there.</span><span data-k="e-one">E-step: the model predicts how long each red run would have taken, by sampling from its tail past the limit.</span><span data-k="e-exact">E-step: the model predicts that each red run takes $c + \mu$, the average of its tail past the limit.</span><span data-k="m-one">M-step: refit the model to all the finishing times, including the ones that it just predicted. The steps shrink over time, so that it settles down.</span><span data-k="m-exact">M-step: refit the model to all the finishing times, including the ones that it just predicted.</span><span data-k="d-one">The model has settled down. The dashed line is where exact EM ends up.</span><span data-k="d-exact">Exact EM has converged.</span></div>`;
 const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
 // ---------- the algorithm ----------
@@ -200,12 +199,13 @@ const dur = () => at === 0 ? 4 : at === end() ? 1 : (at % 2 ? 2.4 : 2.2) / (step
 const restart = () => { run = simulate(data, mode, seed + 7); at = 0; u = 0; told = ''; }, fresh = s => { seed = s; data = race(s); mu0 = mean(data.map(t => t ?? CAP)); goal = answer(data); restart(); };
 const btn = k => root.querySelector(`[data-do=${k}]`), says = {}, phrases = [...document.querySelectorAll('[data-cap]')]; root.querySelectorAll('.em-say>span').forEach(e => { says[e.dataset.k] = e; });
 function tell() { const ph = phase(), k = ph === 'e' || ph === 'm' ? ph + '-' + mode : ph === 'done' ? 'd-' + mode : ph; if (told === k) return; told = k; Object.keys(says).forEach(q => { says[q].classList.toggle('on', q === k); says[q].setAttribute('aria-hidden', q !== k); }); phrases.forEach(p => p.classList.toggle('on', p.dataset.cap === ph && (ph !== 'e' || mode === 'one'))); }
-const name = () => { btn('play').textContent = playing ? 'Pause' : at === end() ? 'Again' : 'Play'; }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
+const seek = () => PlayBar.seek(root, at + Math.min(1, u), end() + 1), name = () => { PlayBar.show(root, playing, at === end()); seek(); }, wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (playing || stepping) { u += dt / dur(); if (u >= 1) { if (stepping) { u = 1; stepping = false; } else if (at < end()) { at++; u = 0; } else { u = 1; playing = false; } name(); } }
-  paint(); tell(); if (playing || stepping) wake(); }
+  paint(); tell(); seek(); if (playing || stepping) wake(); }
 const play = on => { playing = on; stepping = false; name(); wake(); }, begin = () => { if (calm) u = 1; play(!calm); };
 btn('play').onclick = () => { if (at === end()) { restart(); play(true); } else { if (u >= 1) { at++; u = 0; } play(!playing); } };
+PlayBar.scrub(root, v => { playing = stepping = resume = false; at = Math.min(Math.floor(v), end()); u = Math.min(1, v - at); name(); paint(); tell(); });
 btn('step').onclick = () => { if (at === end()) return; if (u >= 1 || calm || at === 0) { at++; u = 0; } playing = false; if (calm) u = 1; else stepping = true; name(); wake(); };
 btn('new').onclick = () => { fresh(Math.random() * 1e9 | 0); begin(); };
 root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach(q => q.setAttribute('aria-pressed', q === b)); restart(); at = 1; begin(); }; });   // no need to watch the race again
