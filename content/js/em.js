@@ -257,3 +257,50 @@ new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isInte
 fresh(19); if (calm) u = 1; name(); tell();
 if (location.hash === '#em-debug') EMFigure.cap.goto = (m, a, b, f = 'expo') => { root.querySelector(`[data-f=${f}]`).click(); root.querySelector(`[data-m=${m}]`).click(); playing = false; at = Math.min(a, end()); u = b; name(); paint(); tell(); };
 })();
+
+
+// The chicken and the egg, beside "EM is based on a chicken-and-egg type of story". The hen is the parameters and the egg is the complete data:
+// she lays one (fill in the data), and it hatches into the next hen (fit the model). The first hen is a guess, and doesn't look much like a hen;
+// each one looks more like one. The row stays, so it can be read when it stands still. A tap plays it again.
+(() => {
+const root = document.getElementById('egg-figure'); if (!root || !window.EMFigure) return;
+const { critter, ease, clamp, mix, calm } = EMFigure.kit, R = '#d4261c', Y = '#f5b414', K = '#14110f', W = '#fffdf6';
+document.head.append(Object.assign(document.createElement('style'), { textContent: `
+#egg-figure{margin:.6em 0 1.2em}#egg-figure button{display:block;width:100%;max-width:560px;height:112px;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}#egg-figure canvas{display:block;width:100%;height:100%}#egg-figure button:focus-visible{outline:3px solid #0d4f9e;outline-offset:2px}
+[data-egg]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-egg].on{background-size:100% 42%}` }));
+root.innerHTML = '<button type="button" title="Play again" aria-label="A critter, labeled theta, lays an egg, labeled data. The egg hatches into another critter, which lays another egg. The first critter is plain, and each new one looks more like a hen. Play again."><canvas></canvas></button>';
+const box = root.firstChild, cv = box.firstChild, c = cv.getContext('2d'), phrases = [...document.querySelectorAll('[data-egg]')];
+const ROUNDS = 3, START = .8, LAY = 1.9, HATCH = 2.3, END = START + ROUNDS * (LAY + HATCH); let t = calm ? END : 0, w = 0, h = 0, s = 30, raf = 0, last = 0, visible = false, begun = calm;
+const slot = k => (w - s * .5) * (k + .5) / (2 * ROUNDS + 1), hop = u => 4 * u * (1 - u);
+const ink = (fill, lw = s * .06) => { c.fillStyle = fill; c.fill(); c.lineWidth = Math.max(1.3, lw); c.lineJoin = 'round'; c.strokeStyle = K; c.stroke(); };
+
+function hen(x, y, z, level, o = {}) {   // level: 0 is a plain critter, 1 has a beak, 2 a comb too, 3 a tail
+  const sq = o.sq || 1, bw = z * (1 + (1 - sq) * .6), bh = z * 1.15 * sq, top = y - z * .26 - bh;
+  if (level > 2) [[.62, -.36], [.7, -.02], [.6, .3]].forEach(([l, a]) => { c.save(); c.translate(x + bw * .36, y - z * .26 - bh * .32); c.rotate(-.75 + a); c.beginPath(); c.ellipse(z * l / 2, 0, z * l / 2, z * .13, 0, 0, 7); ink(W); c.restore(); });
+  if (level > 1) [-.2, .02, .22].forEach((d, i) => { c.beginPath(); c.arc(x + d * z, top + z * (.02 + Math.abs(d) * .3), z * (i === 1 ? .17 : .14), 0, 7); ink(R); });
+  critter(c, x, y, z, { f: null, c: W, look: [-1, 0], ...o });
+  if (level > 0) { const by = y - z * .26 - bh * .5; if (level > 1) { c.beginPath(); c.ellipse(x - bw * .43, by + z * .2, z * .07, z * .12, 0, 0, 7); ink(R); } c.beginPath(); c.moveTo(x - bw * .4, by - z * .11); c.lineTo(x - bw * .4 - z * .34, by + z * .02); c.lineTo(x - bw * .4, by + z * .13); c.closePath(); ink(Y); }
+}
+const EW = .33, EH = .43, zig = (y, flip) => { for (let k = 0; k <= 6; k++) c.lineTo(s * EW * (flip ? 1 - k / 3 : k / 3 - 1), y + (k % 2 ? -1 : 1) * s * .06 * (k % 6 ? 1 : 0)); };
+function egg(x, y, z, turn, crack) { c.save(); c.translate(x, y); c.rotate(turn); c.scale(z, z); c.beginPath(); c.ellipse(0, -s * EH, s * EW, s * EH, 0, 0, 7); ink(W); if (crack > 0) { c.save(); c.beginPath(); c.rect(-s, -s * 2, s * (1 - EW) + 2 * s * EW * crack, s * 3); c.clip(); c.beginPath(); zig(-s * EH, false); c.lineWidth = 1.5; c.strokeStyle = K; c.stroke(); c.restore(); } c.restore(); }
+function half(x, y, turn, upper) { c.save(); c.translate(x, y); c.rotate(turn); c.beginPath(); c.ellipse(0, 0, s * EW, s * EH, 0, upper ? Math.PI : 0, upper ? 2 * Math.PI : Math.PI); zig(0, upper); c.closePath(); ink(W); c.restore(); }
+const label = (k, text, y) => { c.fillStyle = K; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = text === 'θ' ? "italic 19px 'Libre Caslon Text', Georgia, serif" : "15px 'Libre Caslon Text', Georgia, serif"; c.fillText(text, slot(k), y); };
+
+function paint() {
+  if (!w) return; c.clearRect(0, 0, w, h); const G = h - 27, q = clamp((t - START) / (LAY + HATCH), 0, ROUNDS), i = Math.min(ROUNDS - 1, Math.floor(q)), v = clamp((t - START - i * (LAY + HATCH)), 0, LAY + HATCH), lay = t < START ? 0 : clamp(v / LAY, 0, 1), hat = t < START ? 0 : clamp((v - LAY) / HATCH, 0, 1), done = t >= END;
+  c.fillStyle = K; c.fillRect(slot(0) - s, G, slot(2 * ROUNDS) - slot(0) + 2 * s, 2);
+  // what is behind us: hens, and the shells the next ones came out of
+  const shell = (x, k) => { const f = ease(k); half(x, G - s * EH, 0, false); half(mix(x, x - s * .66, f), G - s * EH - hop(k) * s * .8, -2.9 * f, true); };
+  for (let k = 0; k <= i; k++) { const now = k === i && lay > 0 && lay < 1, push = now && lay < .55 ? lay / .55 : 0, shake = push > .25 ? Math.sin(t * 38) * s * .025 : 0; hen(slot(2 * k) + shake, G, s, k, { sq: 1 - .2 * ease(clamp(push * 1.6, 0, 1)), glad: k < i || lay >= .55 }); label(2 * k, 'θ', G + 21); }
+  for (let k = 0; k < i; k++) { shell(slot(2 * k + 1), 1); label(2 * k + 1, 'data', G + 20); }
+  // the egg: out it comes, it wobbles, it cracks, and out comes the next hen
+  const x = slot(2 * i + 1); if (lay >= .55) { label(2 * i + 1, 'data', G + 20); if (hat < .5) { const k = clamp((lay - .55) / .3, 0, 1), rock = hat > 0 ? Math.sin(hat * 46) * .16 * clamp(hat * 5, 0, 1) : 0; egg(mix(slot(2 * i) + s * .45, x, k), G - hop(k) * s * .35, mix(.55, 1, k), (1 - k) * -2 + rock, clamp((hat - .22) / .22, 0, 1)); } }
+  if (hat >= .5) { const k = clamp((hat - .5) / .4, 0, 1), y = G - hop(k) * s * 1.15 - (1 - k) * s * .3, land = hat > .9 ? 1 - .16 * Math.sin((hat - .9) * 10 * Math.PI) : 1; if (k < .3) hen(mix(x, slot(2 * i + 2), ease(k)), y, s * mix(.62, 1, k), i + 1, { glad: true }); shell(x, clamp(k * 1.6, 0, 1)); if (k >= .3) hen(mix(x, slot(2 * i + 2), ease(k)), y, s * mix(.62, 1, k), i + 1, { sq: land, glad: k < 1 || done }); if (k >= 1) label(2 * i + 2, 'θ', G + 21); }
+  const on = done || t < START ? '' : hat > 0 ? 'hatch' : 'lay'; phrases.forEach(p => p.classList.toggle('on', p.dataset.egg === on)); }
+function tick(now) { raf = 0; t = Math.min(END, t + (last ? Math.min(.05, (now - last) / 1000) : .016)); last = now; paint(); if (t < END) wake(); }
+const wake = () => { if (!raf && visible && begun && t < END) raf = requestAnimationFrame(tick); };
+box.onclick = () => { if (calm) return; t = 0; last = 0; begun = true; paint(); wake(); };
+new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = box.clientWidth; h = box.clientHeight; if (!w) return; s = clamp(w / (2 * ROUNDS + 1) * .62, 27, 40); cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); paint(); }).observe(box);
+new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (e.intersectionRatio >= .9) begun = true; if (visible) { last = 0; wake(); } }, { threshold: [0, .9] }).observe(box);
+if (location.hash === '#em-debug') EMFigure.egg = x => { begun = false; t = x; paint(); };
+})();

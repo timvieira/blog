@@ -81,10 +81,12 @@ convergence guarantees.
 
 EM is based on a chicken-and-egg type of story:
 
- 1. If we had the complete data, we could estimate $\theta$ via MLE.
+ 1. <span data-egg="hatch">If we had the complete data, we could estimate $\theta$</span> via MLE.
 
- 2. If we had $\theta$, we could complete the data using the model's
+ 2. <span data-egg="lay">If we had $\theta$, we could complete the data</span> using the model's
     distribution over the missing values.
+
+<div id="egg-figure"></div>
 
 That's basically what EM does.  Start with an initial guess of
 $\theta$,[ref]Alternatively, one can initialize with a guess of the data
