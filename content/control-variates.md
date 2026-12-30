@@ -612,6 +612,58 @@ where $\boldsymbol{e}_1 = (1, 0, \ldots, 0)^\top$. Since $\boldsymbol{A}^\top \b
 every control's average come out exactly right: $\sum_m w_m \, g_j(X^{(m)}) = 0$. So you can
 compute them once and reuse them for as many $f$'s as you like.
 
+### Don't interpret the slope
+
+Usually, people run a regression to learn about the slope, and the intercept is an afterthought. Here, it's the other way around: **the
+intercept is the answer, and the slope is a nuisance.** That's good news, because slopes are hard to interpret.
+
+**Example.** We want a model's pass rate on a big pool of problems. Running the model is expensive, so we run it on a random sample.
+But we can look at the whole pool, so we know that half of the problems are hard, and half of them are long. Hard problems tend to be
+long: 80% of them are, compared to 20% of the easy ones. Here's how often the model passes:
+
+| | Short | Long |
+|---|---:|---:|
+| Easy | 80% | 90% |
+| Hard | 20% | 30% |
+
+Does length help? *Within* each row, yes: long problems are 10 points easier. But if we ignore difficulty, long problems pass 42% of the time, and short
+ones pass 68% of the time, so they look 26 points *harder*. This is [Simpson's paradox](https://en.wikipedia.org/wiki/Simpson%27s_paradox).
+Let $f(X)$ be $1$ if the model passes problem $X$, and $0$ if it fails, and use the centered indicators as controls,
+$g_1(x) \defeq \boldsymbol{1}[x \text{ is long}] - \frac{1}{2}$ and $g_2(x) \defeq \boldsymbol{1}[x \text{ is hard}] - \frac{1}{2}$:
+
+| Controls | $\lambda^*_1$ (long) | $\lambda^*_2$ (hard) | Variance left |
+|---|---:|---:|---:|
+| Long | $-0.26$ | | 93% |
+| Long, hard | $+0.10$ | $-0.60$ | 70% |
+
+Adding a control flipped the sign of the other one's slope. So which slope is right? If you want to know whether length *helps*, that's a
+real problem, and you'd better think about what you left out. But as control variates, **they're both right.** Each is the best you can do
+with the controls you have, and the estimate of the pass rate is unbiased with either one. In fact, if all you know is the length, then
+$+0.10$ is the *wrong* slope: it's worse than plain Monte Carlo, with 106% of the variance.
+
+<details class="derivation" markdown="1">
+<summary>Where does the flip come from?</summary>
+
+Let $Z$ be the group that $X$ belongs to (here, easy or hard). By the law of total covariance,
+
+$$
+\begin{aligned}
+&\Cov[f(X), g(X)] \\
+&= \underbrace{\E\big[ \Cov[f(X), g(X) \mid Z] \big]}_{\text{within groups}} \\
+&\; {}+ \underbrace{\Cov\big[ \E[f(X) \mid Z], \, \E[g(X) \mid Z] \big]}_{\text{between groups}}
+\end{aligned}
+$$
+
+The two terms can have opposite signs. In our example, with $g = g_1$, they're $0.016$ and $-0.081$. The total is $-0.065$, and dividing by $\Var[g_1(X)] = \frac{1}{4}$ gives $-0.26$.
+
+</details>
+
+The same goes for the rest of the fine print on regression. If $f$ isn't linear in $g$, or if you left out something important, your
+estimate is still fine. It just has more variance than it could have. The regression doesn't have to be *true*. It only has to be useful.
+
+What you can't get wrong is the mean. If $\E[g(X)]$ is really $\delta$, and not zero, then the estimate is off by $-\lambda \, \delta$, and more
+samples won't help. **You can be wrong about the slope, but not about the mean.**
+
 ## Worked example: luck in reinforcement learning
 
 Baselines are usually introduced as a trick that you need to make REINFORCE work: subtract the average
@@ -769,6 +821,26 @@ $g(I) \defeq d(I) - \E[d(I)]$, regress the rewards on it, and report the interce
 score was the pass rate of a different model that finds different tasks difficult. With batches of 64 tasks, regression cut the variance
 by a factor of 2.2.[/ref] What remains is the luck of the attempt, which no difficulty score can explain.
 
+**It can even change who wins.** Suppose half of the tasks are easy, and half are hard. Model A passes 90% of the easy ones and 30% of the hard
+ones. Model B passes 80% and 20%, so A is better at both. Test each model on its own sample of 10 tasks. Suppose A gets 3 easy tasks, and B gets 7.
+That's not such bad luck: one sample in six has 3 easy tasks or fewer. Here's what to expect:
+
+| | Model A | Model B |
+|---|---:|---:|
+| Easy tasks | 3 of 10 | 7 of 10 |
+| Average reward | 0.48 | 0.62 |
+| $\bar{g}$ | $-0.2$ | $+0.2$ |
+| Average reward $- \; 0.6 \, \bar{g}$ | 0.60 | 0.50 |
+
+By the average reward, B wins. It's Simpson's paradox again, but this time it's caused by luck. The control variate,
+$g(i) \defeq \boldsymbol{1}[i \text{ is easy}] - \frac{1}{2}$, sees the luck, and the best slope, for both models, is the gap between easy and hard, $0.6$.
+The corrected scores are the true pass rates.
+
+This works because the imbalance was an accident. If someone *always* gives A the harder tasks, then $\E[g(I)]$ isn't zero for A, and
+we're back to being wrong about the mean. You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
+two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
+just removing noise.
+
 ## You've seen this before
 
 Once you know the picture, you find it all over the place. Each of these is a choice
@@ -810,6 +882,12 @@ better, except when estimating small probabilities
 **Post-stratification.** Suppose we know how big each group in the population is. Let $G = \gamma(X)$ be the group that $X$ belongs to, where we know $\Pr[G = k]$ for each group $k$.
 Regress on the centered indicators, $\boldsymbol{1}[G = k] - \Pr[G = k]$ (leaving out one group), and the intercept is $\sum_k \Pr[G = k] \, \bar{f}_k$, where $\bar{f}_k$ is the average of $f$ over the samples from group $k$.
 
+**Randomized experiments.** Give half of the students a new textbook, at random, and compare the two groups' average scores at the end of the year.
+Suppose we also have their scores from the *previous* year. The textbook can't have changed those, and the groups were chosen at random, so the difference between the
+groups' previous averages has mean zero. Whatever difference we see is luck, so regress it out. This is called regression
+adjustment, or CUPED if you work on websites ([Deng et al., 2013](https://exp-platform.com/cuped/)). It doesn't matter if the linear model is
+wrong ([Lin, 2013](https://arxiv.org/abs/1208.2301)), because it's the *randomization* that tells us the mean. Without it, you have to trust the model.
+
 **SVRG.** The stochastic variance-reduced gradient
 ([Johnson & Zhang, 2013](https://papers.nips.cc/paper/2013/hash/ac1dd209cbcc5e5d1c6e28598e8cbbe8-Abstract.html))
 corrects an example's gradient using the same example's gradient at an old iterate, $\widetilde{\theta}$. To minimize $\frac{1}{N} \sum_{j=1}^N \ell_j(\theta)$, draw an example, $J \sim \text{Uniform}\{1, \ldots, N\}$, and use
@@ -830,6 +908,7 @@ the old iterate is close to the current one.[ref]This also connects to momentum.
 - To use one, run a regression and report the intercept.
 - To understand one, draw a right triangle.
 - If you have more than one, it's multiple regression, and $1 - R^2$ is what's left.
+- Report the intercept, and don't interpret the slope. You can be wrong about the slope, but not about the mean of $g$.
 - The choice of $g$ matters as much as the slope. Sums behave better than products.
 - A baseline is an expectation. Grade each attempt against what you expected on the task you were dealt.
 - If somebody hands you a slope, ask whether it's the foot of the perpendicular.
