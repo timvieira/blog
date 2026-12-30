@@ -4,14 +4,14 @@ comments: true
 status: draft
 tags: statistics, sampling, Monte-Carlo, variance-reduction, interactive
 
-$$
+<macros>
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Var}{\mathrm{Var}}
 \newcommand{\Cov}{\mathrm{Cov}}
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
 \newcommand{\simiid}[0]{\overset{\tiny\text{i.i.d.}}{\sim}}
 \newcommand{\muhat}[1]{\widehat{\mu}_{\text{#1}}}
-$$
+</macros>
 
 Let $X \sim p$. We want to estimate $\mu \defeq \E[f(X)]$ by sampling, and there is some
 other function $g$ for which we already know $\E[g(X)]$. Say it's zero.[ref]If it's known but isn't zero, use
