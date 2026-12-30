@@ -14,157 +14,34 @@ tags: statistics, sampling, Monte-Carlo, variance-reduction, interactive
 \newcommand{\muhat}[1]{\widehat{\mu}_{\text{#1}}}
 </macros>
 
-You test two language models. Each one gets its own 10 tasks, drawn at random from a big pool. Model A passes 48% of them, and Model B passes 62%. Is B better?
-
-Here's how often each model passes, for the two kinds of tasks in the pool:
-
-| | Model A | Model B |
-|---|---:|---:|
-| Easy (half of the pool) | 90% | 80% |
-| Hard (the other half) | 30% | 20% |
-
-A is better at *both*. But A happened to draw 3 easy tasks, and B drew 7. With those draws, 48% and 62% are just what you'd expect.[ref]$0.3 \cdot 90\% + 0.7 \cdot 30\% = 48\%$, and $0.7 \cdot 80\% + 0.3 \cdot 20\% = 62\%$.
-These are averages; with 10 tasks, the actual scores would be multiples of 10%.[/ref] And it's not a freak accident: one sample in six has 3 easy tasks or fewer.
-
-Every number that we compute from a sample is part truth and part luck. Usually, we treat the luck as one big blob, put an error bar on it, and wait for it to
-go away. But you can often do better than that, because **you can see some of your luck.** You know that half of the pool is easy, so you know that A got a bad draw. This post is about what to do next.
-
-**The short version:**
-
-- Ask [where the luck comes from](#where-does-the-luck-come-from), and how much of it you can see. To see it, compare your sample to something that you know.
-- There are [five things you can do about it](#five-things-to-do-about-luck): wait it out, share it, prevent it, average over it, or correct for it.
-- [Correcting for it](#correcting-for-luck) is linear regression. You can be wrong about how much to correct, but not about what's normal.
-- Decide what to do about luck *before* you see the result. There are plenty of ways to [fool yourself](#how-to-fool-yourself).
-- Before you take the luck out, make sure that it's not [the part you're learning from](#luck-in-reinforcement-learning).
-
-The boxes that fold open have derivations and detours, and you can skip them all.
-
-## Where does the luck come from?
-
-Each round has two random variables:
-
-- the prompt, $X$, which states a task drawn from the pool;
-- the model's attempt, $Y$, which is drawn from $p_\theta(\cdot \mid X)$.
-
-The reward is a function of both: $r(x, y)$ is $1$ if $y$ is a right answer to $x$, and $0$ if it's wrong.
-Two averages matter. The *pass rate* of $x$ is the probability that the current model
-solves it, and $\mu$ is the overall pass rate:
-
-$$
-\begin{aligned}
-v(x) &\defeq \E[r(X, Y) \mid X = x] \\
-\mu &\defeq \E[r(X, Y)] = \E[v(X)]
-\end{aligned}
-$$
-
-We want to know $\mu$. How far one reward lands from it splits into two kinds of luck:
-
-$$
-\begin{aligned}
-r(X, Y) - \mu &= \underbrace{v(X) - \mu}_{\text{luck of the draw}} \\
-&+ \underbrace{r(X, Y) - v(X)}_{\text{luck of the attempt}}
-\end{aligned}
-$$
-
-The first depends only on $X$: were you dealt an easy task or a hard one? The second is how you did *with the task you were dealt*.
-They're uncorrelated, so their variances add up (this is the law of total variance):
-
-$$
-\begin{aligned}
-\Var[r(X, Y)] &= \underbrace{\Var[v(X)]}_{\text{draw}} \\
-&+ \underbrace{\E[v(X) \, (1 - v(X))]}_{\text{attempt}}
-\end{aligned}
-$$
-
-For Model A, the total is $0.24$: the draw contributes $0.09$, and the attempt contributes $0.15$. So the draw is 38% of the noise.
-
-Splitting the luck is useful because the parts are different. You can *see* the luck of the draw, because you know what's in the pool. You can't see the luck of the attempt: if the model fails an easy task, you
-can't tell whether it was unlucky. But you can try it again. So before you do anything else, ask:
-
-- **What are the sources of luck, and which one is the biggest?**
-- **What do I already know the answer to?** The share of easy tasks, the average length, last year's scores. If the sample gets it wrong, that's luck you can see.
-- **Does it matter?** Luck that has nothing to do with the result isn't worth fixing.
-
-## Five things to do about luck
-
-Suppose that we can afford 64 attempts, and we want to know Model A's pass rate, which is really 60%:
-
-| | What to do | Estimate |
-|---|---|---:|
-| | Nothing | $60 \pm 6.1\%$ |
-| [Wait it out](#wait-it-out) | make 256 attempts | $60 \pm 3.1\%$ |
-| [Prevent it](#prevent-it) | use 32 easy tasks and 32 hard ones | $60 \pm 4.8\%$ |
-| [Correct for it](#correct-for-it) | adjust for how many were easy | $60 \pm 4.8\%$ |
-| [Average over it](#average-over-it) | know the odds of passing each task | $60 \pm 3.8\%$ |
-
-(The $\pm$ is one standard deviation.) The fifth, [sharing it](#share-it), is for when you compare two things.
-
-### Wait it out
-
-This always works, and it's slow. The variance is $\frac{1}{M}$ times what it is for one sample, so to halve the error, you need four times as many samples.
-
-It also only works on the luck that you're resampling. Suppose that you make $M$ attempts at each of $N$ tasks. The variance of the average is
-
-$$
-\frac{1}{N} \underbrace{\Var[v(X)]}_{\text{draw}} + \frac{1}{N M} \underbrace{\E[v(X) \, (1 - v(X))]}_{\text{attempt}}
-$$
-
-More attempts only help with the second part. If you use your 64 attempts on just 8 tasks, 8 times each, then the error isn't $\pm 6\%$. It's $\pm 12\%$.
-
-### Share it
-
-If you're comparing two models, **give them the same tasks**. If the tasks are easy, they're easy for both, and the luck of the draw cancels when you subtract. With 100 tasks each, Model B beats Model A
-7% of the time if they get their own tasks, and 3% of the time if they share.
-
-Card players know all about this. In duplicate bridge, every team plays the same hands, and you're
-scored against the others who held your cards. Nobody gets credit for being dealt aces.
-
-This is also called pairing, blocking, or using common random numbers. It's usually free, and you don't even need to know which tasks are easy. It's the first thing to try. It only cancels what the two have in common, so it's less
-useful if they find different tasks hard.
-
-### Prevent it
-
-If you know that half of the pool is easy, don't leave it to chance: draw half of your sample from the easy tasks, and half from the hard ones. This is called stratified sampling. The luck of how many easy tasks you get is gone,
-and what's left is the luck *within* each group. Sampling without replacement is a milder version of the same idea.
-
-This is the way to go if you're the one drawing the sample.
-
-### Average over it
-
-If you know the odds, you don't have to roll the dice. Suppose that the tasks are multiple choice. Instead of sampling an answer and checking it, add up the probability that the model gives to the right answer. That's $v(X)$, and it has no luck of the attempt left in it.
-
-In general, if you can work out the average of one source of luck exactly, given everything else, then do it. This is called [Rao-Blackwellization](#youve-seen-this-before), and it never increases the variance. A cheaper version is to try
-again a few times, and average.
-
-### Correct for it
-
-Sometimes, the sample is already drawn. You can still see that it had 3 easy tasks, and not 5. Let $\bar{g}$ be the share of easy tasks minus the half that you expected. Easy tasks are worth 60 points more than hard ones, so
-take back $0.6 \, \bar{g}$:
-
-| | Model A | Model B |
-|---|---:|---:|
-| Easy tasks | 3 of 10 | 7 of 10 |
-| Average reward | 0.48 | 0.62 |
-| $\bar{g}$ | $-0.2$ | $+0.2$ |
-| Corrected | 0.60 | 0.50 |
-
-Now, A wins, and the corrected scores are exactly the true pass rates. In our example, correcting does as well as preventing. In general, it's a little worse, because you have to estimate how much an easy task is worth.
-But it works after the fact, and it works for any luck that you can see, not just groups.
-
-It's called a **control variate**, and it's the most flexible of the five, so the next few sections are about how it works. If you just want to see it in action, skip ahead to [luck in reinforcement learning](#luck-in-reinforcement-learning).
-
-## Correcting for luck
-
-Let's be more general. Let $X \sim p$ be everything that's random, and let $f(X)$ be what we measure. We want to estimate $\mu \defeq \E[f(X)]$, and there is some
-other function, $g$, for which we already know $\E[g(X)]$. Say it's zero.[ref]If it's known but isn't zero, use
+Let $X \sim p$. We want to estimate $\mu \defeq \E[f(X)]$ by sampling, and there is some
+other function $g$ for which we already know $\E[g(X)]$. Say it's zero.[ref]If it's known but isn't zero, use
 $g(X) - \E[g(X)]$ instead.[/ref] Throughout, capital letters are random, and $f$ and $g$ are ordinary
 functions, so $f(X)$ and $g(X)$ are random variables.
 
-Draw some samples of $X$. The average of $g$ on them won't be exactly zero, and that's luck you can see. If $f(X)$ tends to be high when $g(X)$ is high, then the same
+Draw some samples of $X$. The average of $g$ on them won't be exactly zero. *That's error
+you can see*: you know what the answer should have been, so you know how unlucky your
+sample was about $g$. If $f(X)$ tends to be high when $g(X)$ is high, then the same bad
 luck probably pushed your estimate of $\mu$ too high, too. So push it back down. If $f(X)$ tends to be *low* when $g(X)$ is high,
-push it up instead. The only question is how far to push, and the answer is linear regression.
+push it up instead. That works just as well.
 
-### Fit a line, report the intercept
+That's a **control variate**. The only question is how far to push, and the answer
+is linear regression.
+
+**The short version:**
+
+- A control variate is error you can see. Use it to correct for error you can't.
+- To use one, [run a regression and report the intercept](#control-variates-are-regression). To understand one, [draw a right triangle](#the-geometry).
+- If you have [more than one](#more-than-one-control-variate), it's multiple regression, and $1 - R^2$ is what's left.
+- You can be [wrong about the slope](#dont-interpret-the-slope), but not about the mean of $g$.
+- A good $g$ [predicts $f$](#where-do-control-variates-come-from), and it matters as much as the slope.
+
+Then we'll put it to work on [estimating the KL divergence](#example-estimating-kl-divergence) between two language models. The boxes that fold open
+have derivations and detours, and you can skip them all.
+
+This is a companion to [How to Think About Bad Luck](/blog/how-to-think-about-bad-luck/), which is about when to use a control variate, and what else you could do.
+
+## Control variates are regression
 
 Let $X^{(1)}, \ldots, X^{(M)} \simiid p$. The Monte Carlo estimator of $\mu$ is the sample average of $f$, and we can
 compute the sample average of $g$, too:
@@ -217,7 +94,7 @@ slope, intercept = np.polyfit(g, f, 1)   # the intercept is the better estimate
 With $M=100$, the intercept's variance is about 60 times smaller than plain Monte
 Carlo's. We'd need about 6,000 samples to do as well without $g$.
 
-### Draw a right triangle
+### The geometry
 
 Why is regression the right thing to do? For any fixed $\lambda \in \mathbb{R}$, consider the estimator
 
@@ -386,9 +263,9 @@ Each half is unbiased, for the same reason as the pilot, and no samples are wast
 
 </details>
 
-### More than one kind of luck
+## More than one control variate
 
-If you can see several kinds of luck, correct for all of them at once. Suppose we have $K$ functions, and stack them into a vector,
+If one is good, are more better? Suppose we have $K$ functions, and stack them into a vector,
 $\boldsymbol{g}(X) \defeq (g_1(X), \ldots, g_K(X))$, with $\E[\boldsymbol{g}(X)] = \boldsymbol{0}$. This is multiple regression: put $g_k(X^{(m)})$ in row $m$ and column $k$ of a matrix, add a column of ones, and
 report the intercept.
 
@@ -522,9 +399,9 @@ estimate is still fine. It just has more variance than it could have. The regres
 What you can't get wrong is the mean. If $\E[g(X)]$ is really $\delta$, and not zero, then the estimate is off by $-\lambda \, \delta$, and more
 samples won't help. **You can be wrong about the slope, but not about the mean.**
 
-## How to see more of your luck
+## Where do control variates come from?
 
-To see luck, we need a function, $g$, whose mean we *know*, and that *predicts* $f$. Here are two general recipes.
+We need a function whose mean we *know*, and that *predicts* $f$. Here are two general recipes.
 
 ### Expand $f$ in a Taylor series
 
@@ -550,289 +427,30 @@ So the answer is unbiased no matter how bad the approximation is. A bad one just
 **Tangent or regression?** The Taylor slope is the tangent at the mean, which is the best line *near* the mean. The regression
 slope is the best line *where the samples are*. For $e^U$, they nearly agree: the tangent's slope is $e^{1/2} \approx
 1.65$, the best slope is $1.69$, and they cut the variance by $59\times$ and $61\times$. They come apart when $f$ is
-curved and $X$ is spread out. We'll see that happen in the [KL example](#luck-in-the-tail).[ref]The second-order term gives another control variate, $(x - m_1)^2 - \Var[X]$, if we also know the variance. Subtracting both terms cuts the variance for $e^U$ by about $1{,}400\times$. The catch is that each order needs another moment.[/ref]
+curved and $X$ is spread out. We'll see that happen in the [KL example](#example-estimating-kl-divergence).[ref]The second-order term gives another control variate, $(x - m_1)^2 - \Var[X]$, if we also know the variance. Subtracting both terms cuts the variance for $e^U$ by about $1{,}400\times$. The catch is that each order needs another moment.[/ref]
 
 ### Find good groups
 
-In the pass-rate example, the best control was a group: hard or easy. What makes a good group? Let $G = \gamma(X)$ be the group that $X$ belongs to, one of
-$J$, and use an indicator for each group as a control (centered, and leaving one out, because they sum to one). With the best slopes, we delete all
-of the variance *between* the groups, and what's left is the variance *within* them:
+If you know how big each group in the population is, then you can use an indicator for each group as a control, like hard and easy in the pass-rate example. The best groups are the ones where $f$ barely varies. [How to Think About Bad Luck](/blog/how-to-think-about-bad-luck/#how-to-see-more-of-your-luck) has more
+on how to find them.
 
-$$
-\begin{aligned}
-\Var[f(X)] &= \underbrace{\Var\bigl[ \E[f(X) \mid G] \bigr]}_{\text{deleted}} \\
-&+ \underbrace{\E\bigl[ \Var[f(X) \mid G] \bigr]}_{\text{left}}
-\end{aligned}
-$$
+## Example: estimating KL divergence
 
-So, we want groups where $f$ barely varies. In other words, **group by your best guess of $f$**. Take any cheap function $h(x)$ that predicts $f(x)$, sort by it,
-and cut it into bins.
-
-This is what a regression tree does. At each step, it makes the split that most reduces the variance within the groups, which is exactly the variance
-that we get to delete. So a tree is a machine for finding control variates.
-
-**A few groups are plenty.** Suppose that each problem has its own pass rate, spread evenly between $0$ and $1$, and that $h$ predicts it perfectly. Then $J$
-equal bins delete $1 - \frac{1}{J^2}$ of the variance that $h$ could explain: 75% with two groups, and 96% with five.
-
-**You need to know how big the groups are**, since that's the mean of each indicator. If you can compute $h$ on the whole pool, just count. If you
-cut at the pool's quantiles, the groups are all the same size.
-
-**Ask the model.** If $x$ is a prompt, then where do we get $h$? The language model has already read the prompt, so look at its hidden state, $\phi(x)$,
-after the last token. We can compute it for the whole pool, because we don't have to generate anything. A linear probe on $\phi(x)$ can predict whether the model
-is about to succeed, and it does so better than the length of the prompt or its words ([Lugoloobi et al., 2026](https://arxiv.org/abs/2602.09924)).
-We could use every coordinate of $\phi(X) - \E[\phi(X)]$ as a control, but there are thousands of them, so we'd run out of samples. Instead, fit the probe on other data,
-and use its prediction as a single control:
-
-$$
-g(x) \defeq h(\phi(x)) - \E[h(\phi(X))]
-$$
-
-We don't have to trust the probe, because we still fit the slope. If the probe is any good, we'll lean on it. If it's useless, the slope will be close to
-zero.
-
-## How to fool yourself
-
-Correcting for luck is a great way to talk yourself into something. Here are some ways that it goes wrong:
-
-- **You only look for bad luck when you lose.** If you'd have accepted the result when it went your way, then you're not removing luck, you're choosing it. Decide how you'll correct before you see the result, and correct the good luck, too.
-- **You go looking for it in the same sample.** If you search enough groups, some of them will look different by luck, and then
-  you'll correct for bad luck that never happened.[ref]I simulated 200 meaningless groupings, each splitting 40 samples at random. Picking the one with
-  the biggest gap in the average of $f$, and correcting for it, had about 18% *more* variance than plain Monte Carlo.[/ref] As with the slope, use other
-  samples, or grow the tree on half of them and use it on the other half.
-- **It wasn't luck.** If someone *always* gives A the harder tasks, then it's not bad luck, it's bias. The average of $g$ isn't zero for A, and more samples won't help.[ref]You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
-  two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
-  just removing noise.[/ref]
-- **You haven't seen the luck yet.** If something rare has a huge effect, then your sample looks calm until it doesn't. We'll see this with [KL divergence](#luck-in-the-tail).
-- **You threw out the signal.** That one gets its own section.
-
-## Luck in reinforcement learning
-
-Baselines are usually introduced as a trick that you need to make REINFORCE work: subtract the average
-reward, the variance goes down, moving on. I think that undersells them. A baseline is an answer to
-a serious question: **how much of that reward was luck?**
-
-Suppose we're training a language model on tasks whose answers we can check. As before, $X$ is the prompt, $Y$ is the attempt, $r(X, Y)$ is the reward, and $v(x)$ is the pass rate. The tasks are a mixed bag: some
-are easy, some are hard, and a few are impossible, because the question is broken or the answer key is
-wrong.
-
-### Which luck is noise?
-
-The policy gradient samples a task, samples an attempt, and nudges the model toward the attempt if it did
-well:
-
-$$
-r(X, Y) \; \nabla \log p_\theta(Y \mid X)
-$$
-
-The model learns from comparing its attempts: this one worked, and that one didn't. So the luck of the
-*attempt* is where the information is. The luck of the *draw* tells the model nothing about which attempts are good.
-It just makes everything it tried on an easy task look brilliant, and everything it tried on a hard one
-look foolish.
-
-So take it out. On every task, the score, $\nabla \log p_\theta(Y \mid X)$, has mean zero, so it's a [control variate](#correcting-for-luck), and *each task can have its own slope*, $b(x)$:
-
-$$
-\bigl( r(X, Y) - b(X) \bigr) \; \nabla \log p_\theta(Y \mid X)
-$$
-
-With $b(x) = v(x)$, we grade the attempt against what we expected on *this* task. With one constant, $b(x) = \mu$, for every task, we grade it
-against what we expected on a *typical* task, and the luck of the draw stays in.
-
-<details class="derivation" markdown="1">
-<summary>Why is the mean zero, and what does the wrong baseline cost?</summary>
-
-The probabilities always sum to one, so their gradients sum to zero:
-
-$$
-\begin{aligned}
-&\E[\nabla \log p_\theta(Y \mid X) \mid X = x] \\
-&= \sum_y p_\theta(y \mid x) \, \frac{\nabla p_\theta(y \mid x)}{p_\theta(y \mid x)} \\
-&= \nabla \sum_y p_\theta(y \mid x) = \nabla 1 = 0
-\end{aligned}
-$$
-
-The geometry tells us what the wrong baseline costs. If $b^*(x)$ is the best slope for task $x$, using $b(x)$ instead adds
-
-$$
-\begin{aligned}
-&\bigl( b(x) - b^*(x) \bigr)^2 \\
-&\quad \cdot \E\!\left[ \left\| \nabla \log p_\theta(Y \mid X) \right\|^2 \middle| X = x \right]
-\end{aligned}
-$$
-
-to the variance given $X = x$. This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
-$b^*(x) = \frac{\E\left[ r(X, Y) \, \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}$, a weighted average of the reward. It's usually close to $v(x)$, but not equal to it.
-
-</details>
-
-<div id="cv-rl"></div>
-<script defer src="/blog/js/control-variates-rl.js"></script>
-
-In the figure, there are four kinds of tasks, and critters for the model's attempts. Each task has 16 possible answers, 4 of which are right, except for the
-impossible one, which has no right answers. The red bars show how noisy each task makes the gradient (the
-exact variance given $X = x$, summed over the coordinates), and they're wider for tasks that are more common.
-
-Slide the mix to make the tasks easier or harder. If the tasks were all alike, one baseline would do. It's the *mix* that breaks it: the more
-the pass rates differ, the more luck there is in the draw.
-
-<details class="derivation" markdown="1">
-<summary>The numbers</summary>
-
-Here's the noise when all four kinds are
-equally common, at the start and near the end of training:
-
-<div style="overflow-x:auto" markdown="1">
-
-| | Easy | Med. | Hard | Imp. | Avg. |
-|---|---:|---:|---:|---:|---:|
-| **Skill 0** passes | 95% | 50% | 8% | 0% | 38% |
-| none | 0.71 | 0.40 | 0.08 | 0 | 0.30 |
-| shared | 0.28 | 0.21 | 0.15 | 0.14 | 0.20 |
-| per task | 0.05 | 0.21 | 0.07 | 0 | 0.08 |
-| **Skill 5** passes | 100% | 99% | 92% | 0% | 73% |
-| none | 0.75 | 0.74 | 0.69 | 0 | 0.55 |
-| shared | 0.06 | 0.06 | 0.10 | 0.50 | 0.18 |
-| per task | 0.0004 | 0.008 | 0.08 | 0 | 0.02 |
-
-</div>
-
-</details>
-
-**Look at the impossible task.** There's nothing to learn from it: every attempt fails, so its true gradient is zero.
-Without a baseline, that's exactly what it contributes. But a shared baseline says that every failure is
-*worse than expected*, so the model runs away from whatever it just tried. The next time, it
-runs away from something else. It averages out to zero, but it's pure noise. The better the model gets at everything else,
-the higher the shared baseline, and the worse this gets. By the end, the impossible task causes 70% of the noise. They don't have to be common, either: slide the mix to mostly easy, with a skill of
-2.5, and the impossible tasks are 2% of the tasks but 24% of the noise.
-
-With its own baseline, we expected to fail, and we failed. No surprise, no update. The same goes for tasks that the
-model has mastered. **What's left is the tasks in between, where the outcome is still in doubt.**
-
-### Where do baselines come from?
-
-We need to know what to expect, $v(x)$, before we can grade against it. There are a few places to look.
-
-**From other attempts.** Draw one task, $X$, and make $M$ attempts at it, $Y^{(1)}, \ldots, Y^{(M)} \simiid p_\theta(\cdot \mid X)$. Grade each attempt against the average of the others:
-
-$$
-B^{(m)} \defeq \frac{1}{M-1} \sum_{m' \neq m} r(X, Y^{(m')})
-$$
-
-Given the task, $B^{(m)}$ is an unbiased estimate of $v(X)$, and it's independent of $Y^{(m)}$, the attempt being graded, so the gradient stays unbiased. This leave-one-out
-baseline is used by RLOO ([Ahmadian et al., 2024](https://arxiv.org/abs/2402.14740)), and GRPO
-([Shao et al., 2024](https://arxiv.org/abs/2402.03300)) uses a close relative.[ref]GRPO subtracts the average of all $M$ rewards, including the one being
-graded, which just shrinks the update by a factor of $1 - \frac{1}{M}$. It also divides by the
-standard deviation of the rewards, which isn't a control variate: it changes how much each task counts.[/ref] In our example, with skill 0 and $M = 4$, the average noise is $0.11$, compared to $0.08$ if we knew
-$v(X)$ and $0.20$ with a shared baseline.
-
-**From the difficulty of the task.** With only a few attempts, the average of the others is itself a matter of luck. But other tasks can help. Suppose each task has a difficulty score, $d(x)$, such as
-how often some other model solves it. Regress $r(X, Y)$ on $d(X)$, across all of the tasks, and use the prediction as the baseline.
-It's regression again, and you can blend the two. [Zeng et al. (2025)](https://arxiv.org/abs/2511.03710) do this in a simple form: they shrink each
-task's average toward the average of the other tasks.
-
-These are two notions of difficulty. The first, $v(x)$, is *relative*: how hard is this task for this
-model, right now? It changes as the model learns. The second, $d(x)$, is closer to *absolute*: how hard is this task, period?
-Only the second one can tell apart a task that's impossible from one that the model can't solve *yet*. They look the same to the
-model, because it fails every time.
-
-<details class="derivation" markdown="1">
-<summary>Two more places to look: groups of tasks, and the model itself</summary>
-
-**From groups of tasks.** The score has mean zero for *every* task, so any function of the task is a valid baseline, and we don't need to know how big the groups are.
-Group the tasks by how often you expect the model to pass, and grade each attempt against the average reward of the *other* tasks in its group. This is in between one
-baseline for all and one per task, and it works even if you only make one attempt at each task.
-
-**From the model itself.** Use the probe from before, $b(x) = h(\phi(x))$. This is a value function, but it's a tiny one, because the language model does most of the work.
-You can also let it watch the attempt unfold: when grading token $t$, the baseline can depend on everything before token $t$, but nothing after. If it peeks, then it's no longer independent
-of the choice that it's grading. [POISE](https://arxiv.org/abs/2605.07579) peeks at whole attempts, and has a neat way out: it makes two attempts at each task, and uses the
-features of one to grade the other.
-
-</details>
-
-### Did the model get better, or did the tasks get easier?
-
-Luck of the draw also muddies the training curve. The pass rate on a batch goes up when the model improves, but
-also when the batch happens to be easy. In our example, at skill 0, the draw accounts for 61% of $\Var[r(X, Y)]$,
-and the attempt for 39%.
-
-This time, we want to estimate $\mu$ itself, so the score function won't help. But absolute difficulty will. We know $\E[d(X)]$, the average difficulty over the
-whole pool of tasks, so we can *see* whether this batch was easy, and by how much. So correct for it: use
-$g(X) \defeq d(X) - \E[d(X)]$, regress the rewards on it, and report the intercept. If $d(X)$ predicted $v(X)$ perfectly, we'd get the same accuracy with
-39% as many samples.[ref]Realistic scores aren't perfect. I simulated a pool of 4,000 tasks, a quarter of them impossible, where the
-score was the pass rate of a different model that finds different tasks difficult. With batches of 64 tasks, regression cut the variance
-by a factor of 2.2.[/ref] What remains is the luck of the attempt, which no difficulty score can explain.
-
-### Keep the batches stable
-
-Here's another way to say all of this: we want every batch to look like every other batch. If they do, then what changes from one step to the next is mostly the model, and not the luck of the draw.
-Batches can be lumpy, because it's common to make several attempts at each task. As we saw, 8 attempts at each of 8 tasks is twice as noisy as 64 different tasks.
-
-So correct for the difficulty of the batch that you got, or build every batch with the same mix.
-
-For the gradient, you may want both. A baseline makes each task's gradient less noisy, but different tasks still pull the model in different directions, and a baseline can't do anything about which ones are in the batch:
-
-$$
-\begin{aligned}
-\Var[\text{gradient}]
-&= \underbrace{\E\bigl[ \Var[\text{gradient} \mid X] \bigr]}_{\text{a baseline helps}} \\
-&+ \underbrace{\Var\bigl[ \E[\text{gradient} \mid X] \bigr]}_{\text{a stable mix helps}}
-\end{aligned}
-$$
-
-## Luck in the training data
-
-A lot of the work in pretraining goes into deciding which data is worth training on. That's a question about luck, too. Some of the web is like the impossible task: hard to predict, with nothing
-to learn from it.
-
-You can't tell by looking at the loss. Suppose the next token, $Y$, really comes from $p^*(\cdot \mid x)$. The expected loss has two parts:
-
-$$
-\begin{aligned}
-&\E[-\log p_\theta(Y \mid X) \mid X = x] \\
-&= \underbrace{\mathrm{H}(p^*(\cdot \mid x))}_{\text{luck}} + \underbrace{\KL(p^*(\cdot \mid x) \,\|\, p_\theta(\cdot \mid x))}_{\text{left to learn}}
-\end{aligned}
-$$
-
-A list of random digits has a high loss forever. Once the model knows that they're random, it's all luck: the expected gradient is zero, but the gradient of each sample isn't.
-
-So, compare the loss to what you *expected* on this text. Use a second model, $p_{\text{ref}}$, that has already learned what it can from similar text:
-
-$$
--\log p_\theta(Y \mid x) - \bigl( -\log p_{\text{ref}}(Y \mid x) \bigr)
-$$
-
-If $p_{\text{ref}}$ is good, the luck cancels, and what's left on average is what $p_\theta$ still has to learn. This is the idea behind RHO-LOSS ([Mindermann et al., 2022](https://arxiv.org/abs/2206.07137)), which looks
-for points that are "learnable, worth learning, and not yet learnt". Rho-1 ([Lin et al., 2024](https://arxiv.org/abs/2404.07965)) also uses a reference model, to score one token at a time. Others predict
-quality directly from the text. FineWeb-Edu ([Penedo et al., 2024](https://arxiv.org/abs/2406.17557)) uses a linear regression on a document's embedding, just like our [probe](#find-good-groups).
-
-**Topics and quality.** The [Marin project](https://marin.community/blog/2026/09/11/marin-data-pipeline-overview/) has a nice explanation of how they do this in the open. They embed every document, cluster the embeddings into 40 topics, and give each
-document one of five grades for quality. That makes 200 groups. Then, they don't guess which groups are good. They train hundreds of small models on different mixtures of the groups,
-and fit a regression that predicts how well a model does from its mixture. Filtering is the special case where a group gets a weight of zero.
-
-So it's groups and regression again, but this time, they *want* the slopes. That's when you have to worry about [interpreting them](#dont-interpret-the-slope), and they do: they point out that a group's correlation
-with performance isn't its isolated effect, because the weights sum to one. If you use more of one group, you use less of the others.
-
-**This finds the luck, but it doesn't correct for it.** The reference model doesn't depend on $\theta$, so subtracting its loss doesn't change the gradient at all. It only helps you choose the data. So do the groups. And choosing the data
-changes the question: you're now learning from a different distribution. A baseline reduces the noise and leaves the target alone. A filter moves the target, so you'd better like where it's going.
-The impossible tasks are the exception. Their expected gradient is zero, so if you're sure that a task is impossible, you can throw it out and lose nothing.
-
-## Luck in the tail
-
-So far, luck has been well behaved. Here's an example where it isn't: most samples are calm, and a few of them are enormous. We want the KL divergence between two language models:
+Let's put this to work. We want
 
 $$
 \KL(p \,\|\, q) = \E_{X \sim p}\!\left[ \log \frac{p(X)}{q(X)} \right]
 $$
 
 where $p$ and $q$ are too big to sum over, but we can sample from $p$ and evaluate both.
-In this section, $X \sim p$ unless I say otherwise, and $f(x) \defeq \log \frac{p(x)}{q(x)}$. Averaging samples of $f(X)$
+Think of language models. In this section, $X \sim p$ unless I say otherwise, and $f(x) \defeq \log \frac{p(x)}{q(x)}$. Averaging samples of $f(X)$
 is unbiased, but it's noisy, and it can be negative, which a KL divergence never is.
 
-**What luck can we see?** Here's something we know the mean of: the ratio $r(x) \defeq \frac{q(x)}{p(x)}$ has
+**What do we know the mean of?** Here's one: the ratio $r(x) \defeq \frac{q(x)}{p(x)}$ has
 $\E[r(X)] = \sum_x p(x) \frac{q(x)}{p(x)} = \sum_x q(x) = 1$.[ref]This needs $q(x) = 0$
 wherever $p(x) = 0$. Otherwise, $\E[r(X)] < 1$, because the samples never see some of $q$'s mass.
 Truncated sampling, such as top-$k$, can cause this.[/ref] So $g(x) \defeq r(x) - 1$ gives us a control
-variate, and it's free: we already computed $\log r(X) = -f(X)$. (This $r$ is a ratio, not a reward.)
+variate, and it's free: we already computed $\log r(X) = -f(X)$.
 
 This is the idea behind an estimator from [John Schulman's blog
 post](http://joschu.net/blog/kl-approx.html), known as $k_3$, which is popular in
@@ -1023,7 +641,7 @@ are no longer on the curve, but they're still above the tangent line.) There's a
 
 ## You've seen this before
 
-A lot of methods correct for luck without saying so. Each of these is a control variate: a choice
+Once you know the picture, you find it all over the place. Each of these is a choice
 of $g$ and a choice of slope. The interesting question is whether it's the *best*
 slope.
 
@@ -1145,7 +763,7 @@ divergence, which can come out negative ([Yang et al., 2026](https://arxiv.org/a
 
 ## Appendix: an exact KL divergence from three samples
 
-With [several control variates](#more-than-one-kind-of-luck), we can sometimes delete *all* of the variance. If $X \sim p$ is a standard Gaussian, then $g_1(x) = x$ and $g_2(x) = x^2 - 1$
+With [several control variates](#more-than-one-control-variate), we can sometimes delete *all* of the variance. If $X \sim p$ is a standard Gaussian, then $g_1(x) = x$ and $g_2(x) = x^2 - 1$
 also have $\E[g_1(X)] = \E[g_2(X)] = 0$. If $q$ is *any* other Gaussian, then $\log \frac{p(x)}{q(x)}$ is a
 quadratic in $x$, so $R^2 = 1$. **Regression gives the exact KL divergence from three
 distinct samples.** Of course, there's a formula in this case, but it shows how much a better
