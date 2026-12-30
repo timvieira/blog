@@ -5,9 +5,10 @@ status: draft
 tags: statistics, sampling, Monte-Carlo, variance-reduction, interactive
 
 <macros>
-\newcommand{\E}{\mathbb{E}}
-\newcommand{\Var}{\mathrm{Var}}
-\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\E}{\operatorname{\mathbb{E}}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\KL}{\operatorname{KL}}
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
 \newcommand{\simiid}[0]{\overset{\tiny\text{i.i.d.}}{\sim}}
 \newcommand{\muhat}[1]{\widehat{\mu}_{\text{#1}}}
@@ -27,11 +28,19 @@ push it up instead. That works just as well.
 That's a **control variate**. The only question is how far to push, and the answer
 is linear regression.
 
-I'll start with the regression, then draw the geometry, which explains everything that can go
-right or wrong. Then we'll use it to understand a popular estimator of KL divergence, move
-up to several control variates at once, and take a serious look at luck in reinforcement learning.
+**The short version:**
 
-## The regression
+- A control variate is error you can see. Use it to correct for error you can't.
+- To use one, [run a regression and report the intercept](#control-variates-are-regression). To understand one, [draw a right triangle](#the-geometry).
+- If you have [more than one](#more-than-one-control-variate), it's multiple regression, and $1 - R^2$ is what's left.
+- You can be [wrong about the slope](#dont-interpret-the-slope), but not about the mean of $g$.
+- A good $g$ [predicts $f$](#where-do-control-variates-come-from), and it matters as much as the slope.
+
+Then we'll put it to work on two problems with language models: [estimating a KL divergence](#example-estimating-kl-divergence), and
+[sorting skill from luck](#example-luck-in-reinforcement-learning) in reinforcement learning. The boxes that fold open
+have derivations and detours, and you can skip them all.
+
+## Control variates are regression
 
 Let $X^{(1)}, \ldots, X^{(M)} \simiid p$. The Monte Carlo estimator of $\mu$ is the sample average of $f$, and we can
 compute the sample average of $g$, too:
@@ -48,18 +57,21 @@ Plot the points $(g(X^{(m)}), f(X^{(m)}))$, and fit a line by least squares:
 $$
 \begin{aligned}
 &(\widehat{\alpha}, \widehat{\lambda}) \defeq \\
-&\quad \underset{\alpha, \lambda}{\operatorname{argmin}} \sum_{m=1}^M \Big( f(X^{(m)}) - \alpha - \lambda \, g(X^{(m)}) \Big)^2
+&\quad \underset{\alpha, \lambda}{\operatorname{argmin}} \sum_{m=1}^M \Bigl( f(X^{(m)}) - \alpha - \lambda \, g(X^{(m)}) \Bigr)^2
 \end{aligned}
 $$
 
-The solution is
+<details class="derivation" markdown="1">
+<summary>The solution</summary>
 
 $$
 \begin{aligned}
-\widehat{\lambda} &= \frac{\sum_{m=1}^M \big(f(X^{(m)}) - \bar{f}\big) \big(g(X^{(m)}) - \bar{g}\big)}{\sum_{m=1}^M \big(g(X^{(m)}) - \bar{g}\big)^2} \\[4pt]
+\widehat{\lambda} &= \frac{\sum_{m=1}^M \bigl(f(X^{(m)}) - \bar{f}\bigr) \bigl(g(X^{(m)}) - \bar{g}\bigr)}{\sum_{m=1}^M \bigl(g(X^{(m)}) - \bar{g}\bigr)^2} \\[4pt]
 \widehat{\alpha} &= \bar{f} - \widehat{\lambda} \, \bar{g}
 \end{aligned}
 $$
+
+</details>
 
 **The intercept is your estimate of $\mu$**: $\muhat{CV} \defeq \widehat{\alpha}$. The line passes through
 $(\bar{g}, \bar{f})$, where your sample landed. We follow it back to zero on the horizontal axis, because $\E[\bar{g}] = 0$.
@@ -81,14 +93,14 @@ slope, intercept = np.polyfit(g, f, 1)   # the intercept is the better estimate
 With $M=100$, the intercept's variance is about 60 times smaller than plain Monte
 Carlo's. We'd need about 6,000 samples to do as well without $g$.
 
-## The geometry
+### The geometry
 
 Why is regression the right thing to do? For any fixed $\lambda \in \mathbb{R}$, consider the estimator
 
 $$
 \begin{aligned}
 \widehat{\mu}_\lambda &\defeq \bar{f} - \lambda \, \bar{g} \\
-&= \frac{1}{M} \sum_{m=1}^M \big( f(X^{(m)}) - \lambda \, g(X^{(m)}) \big)
+&= \frac{1}{M} \sum_{m=1}^M \bigl( f(X^{(m)}) - \lambda \, g(X^{(m)}) \bigr)
 \end{aligned}
 $$
 
@@ -96,7 +108,7 @@ It's unbiased, because $\E[\widehat{\mu}_\lambda] = \mu - \lambda \, \E[g(X)] = 
 there's a whole line of unbiased estimators, and $\lambda = 0$ is plain Monte Carlo. We want the one with the least variance:
 
 $$
-\Var[\widehat{\mu}_\lambda] = \tfrac{1}{M} \Var[f(X) - \lambda \, g(X)]
+\Var[\widehat{\mu}_\lambda] = \tfrac{1}{M} \, \Var[f(X) - \lambda \, g(X)]
 $$
 
 Now, picture the random variables $f(X) - \mu$ and $g(X)$ as arrows, with covariance as the inner product. Then,
@@ -191,73 +203,208 @@ $$
 
 So anything strictly between $0$ and $2\lambda^*$ is an improvement, and anything outside is *worse than doing nothing*.
 
-## Where does the slope come from?
+### Estimating the slope
 
-We rarely know $\lambda^*$, so we estimate it. There are three ways to do so.
+We rarely know $\lambda^*$, so we estimate it. If we use the same samples, that's the regression, $\muhat{CV}$. It's slightly biased, because
+$\widehat{\lambda}$ and $\bar{g}$ come from the same samples. The bias is usually $\mathcal{O}(1/M)$, which is small next to the standard error, $\mathcal{O}(1/\sqrt{M})$.
 
-**Use the same samples.** This is the regression, $\muhat{CV} = \bar{f} - \widehat{\lambda} \, \bar{g}$. It's slightly biased, because
-$\widehat{\lambda}$ and $\bar{g}$ come from the same samples:
+If you need it to be exactly unbiased, fit the slope on *other* samples. Since $\widehat{\lambda}_{\text{pilot}}$ is then independent of $\bar{g}$,
+
+$$
+\E[\widehat{\lambda}_{\text{pilot}} \, \bar{g}] = \E[\widehat{\lambda}_{\text{pilot}}] \, \E[\bar{g}] = 0
+$$
+
+So **a bad slope costs variance, never bias.** This matters most when many small-sample estimates get averaged together, as
+in stochastic gradient descent, because averaging removes variance but not bias.
+
+<details class="derivation" markdown="1">
+<summary>Pilots and splits, in detail</summary>
+
+**How big is the bias?** With the same samples,
 
 $$
 \E[\muhat{CV}] - \mu = -\E[\widehat{\lambda} \, \bar{g}] = -\Cov[\widehat{\lambda}, \bar{g}]
 $$
 
-Under mild conditions, the bias is $\mathcal{O}(1/M)$, while the standard error is $\mathcal{O}(1/\sqrt{M})$, so it's usually fine.
-
-**Use a pilot sample.** Fit the slope, $\widehat{\lambda}_{\text{pilot}}$, on separate samples, then freeze it:
-
-$$
-\muhat{pilot} \defeq \bar{f} - \widehat{\lambda}_{\text{pilot}} \, \bar{g}
-$$
-
-Since $\widehat{\lambda}_{\text{pilot}}$ is independent of $\bar{g}$, we have
-$\E[\widehat{\lambda}_{\text{pilot}} \, \bar{g}] = \E[\widehat{\lambda}_{\text{pilot}}] \, \E[\bar{g}] = 0$. So it's unbiased no matter how bad the slope is.
-A bad pilot costs variance, never bias:
+**What does a bad pilot cost?** The estimator is $\muhat{pilot} \defeq \bar{f} - \widehat{\lambda}_{\text{pilot}} \, \bar{g}$, and its variance is
 
 $$
 \begin{aligned}
 \Var[\muhat{pilot}]
 = &\tfrac{1}{M} (1 - \rho^2) \, \Var[f(X)] \\
-{}+{} &\tfrac{1}{M} \E\!\big[(\widehat{\lambda}_{\text{pilot}} - \lambda^*)^2\big] \, \Var[g(X)]
+{}+{} &\tfrac{1}{M} \, \E\bigl[(\widehat{\lambda}_{\text{pilot}} - \lambda^*)^2\bigr] \, \Var[g(X)]
 \end{aligned}
 $$
 
-<details class="derivation" markdown="1">
-<summary>Derivation</summary>
-
-Use the law of total variance, conditioning on the pilot's slope:
+To see why, use the law of total variance, conditioning on the pilot's slope:
 
 $$
 \begin{aligned}
 \Var[\muhat{pilot}]
-&= \E\!\Big[ \Var\!\big[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\big] \Big] \\
-&+ \Var\!\Big[ \E\!\big[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\big] \Big]
+&= \E\Bigl[ \Var\bigl[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\bigr] \Bigr] \\
+&+ \Var\Bigl[ \E\bigl[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}\bigr] \Bigr]
 \end{aligned}
 $$
 
 The second term is zero, because $\E[\muhat{pilot} \mid \widehat{\lambda}_{\text{pilot}}] = \mu$ for every slope. In the first,
 $\widehat{\lambda}_{\text{pilot}}$ is fixed, so the variance is the one we already worked out, with $\lambda = \widehat{\lambda}_{\text{pilot}}$.
 
-</details>
-
-**Split the samples.** Cut the samples into two halves, $A$ and $B$, and fit a slope on each half. Use each slope on the *other* half, and average:
+**Don't waste the pilot.** Cut the samples into two halves, $A$ and $B$, and fit a slope on each half. Use each slope on the *other* half, and average:
 
 $$
 \begin{aligned}
-\muhat{split} \defeq \tfrac{1}{2} \Big( &\bar{f}_A - \widehat{\lambda}_B \, \bar{g}_A \\
-{}+{} &\bar{f}_B - \widehat{\lambda}_A \, \bar{g}_B \Big)
+\muhat{split} \defeq \tfrac{1}{2} \Bigl( &\bar{f}_A - \widehat{\lambda}_B \, \bar{g}_A \\
+{}+{} &\bar{f}_B - \widehat{\lambda}_A \, \bar{g}_B \Bigr)
 \end{aligned}
 $$
 
 Each half is unbiased, for the same reason as the pilot, and no samples are wasted.
 
-Unbiasedness matters most when many small-sample estimates get averaged together, as
-in stochastic gradient descent, because averaging removes variance but not bias.
+</details>
+
+## More than one control variate
+
+If one is good, are more better? Suppose we have $K$ functions, and stack them into a vector,
+$\boldsymbol{g}(X) \defeq (g_1(X), \ldots, g_K(X))$, with $\E[\boldsymbol{g}(X)] = \boldsymbol{0}$. This is multiple regression: put $g_k(X^{(m)})$ in row $m$ and column $k$ of a matrix, add a column of ones, and
+report the intercept.
+
+```python
+def control_variates(f, G):
+    # f[m] = f(X^(m)) and G[m,k] = g_k(X^(m)), where E[g_k(X)] = 0
+    A = np.column_stack([np.ones(len(f)), G])
+    return np.linalg.lstsq(A, f, rcond=None)[0][0]
+```
+
+Everything carries over. Write $\boldsymbol{\Sigma} \defeq \Var[\boldsymbol{g}(X)]$ for the $K \times K$ covariance matrix of the controls, and $\boldsymbol{c} \defeq \Cov[\boldsymbol{g}(X), f(X)]$ for the vector of their covariances with $f(X)$:
+
+<div style="overflow-x:auto" markdown="1">
+
+| | One | Many |
+|---|---|---|
+| Unbiased estimators | a line | a plane (or bigger) |
+| Best slope | $\frac{\Cov[f(X), \, g(X)]}{\Var[g(X)]}$ | $\boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ |
+| Variance left over | $1 - \rho^2$ | $1 - R^2$ |
+
+</div>
+
+$R^2$ is the usual one from regression: the fraction of $\Var[f(X)]$ that's explained by
+$\boldsymbol{g}(X)$. Usually, we want a high $R^2$ to brag about our model. Here, it's exactly the
+fraction of the variance that we get to delete:
+
+$$
+R^2 = \frac{\boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}}{\Var[f(X)]}
+$$
+
+<details class="derivation" markdown="1">
+<summary>Derivation</summary>
+
+For a vector of slopes, $\boldsymbol{\lambda} \in \mathbb{R}^K$,
+
+$$
+\begin{aligned}
+&\Var[f(X) - \boldsymbol{\lambda}^\top \boldsymbol{g}(X)] \\
+&= \Var[f(X)] - 2 \boldsymbol{\lambda}^\top \boldsymbol{c} + \boldsymbol{\lambda}^\top \boldsymbol{\Sigma} \, \boldsymbol{\lambda}
+\end{aligned}
+$$
+
+This is a convex quadratic. Setting its gradient to zero gives the normal equations, $\boldsymbol{\Sigma} \boldsymbol{\lambda}^* = \boldsymbol{c}$, which say
+that what's left over is uncorrelated with every control. Plugging in $\boldsymbol{\lambda}^* = \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ leaves $\Var[f(X)] - \boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$.
+
+</details>
+
+**Example.** Back to $\E[e^U]$. We know the mean of every power of $U$, so
+$g_k(u) = u^k - \frac{1}{k+1}$. This is polynomial regression:
+
+| Controls | Variance reduction |
+|---|---:|
+| $U$ | $61\times$ |
+| $U, U^2$ | $8{,}700\times$ |
+| $U, U^2, U^3$ | $2{,}200{,}000\times$ |
+
+The catch is that you have to estimate the slopes, and each one adds noise. If everything is jointly Gaussian,
+fitting $K$ slopes to $M$ samples inflates the variance by $\frac{M-2}{M-K-2}$
+([Lavenberg & Welch, 1981](https://doi.org/10.1287/mnsc.27.3.322)). That's nothing when
+$K \ll M$ and a catastrophe when $K \approx M$. This is overfitting, and the usual remedies
+apply, such as ridge regression
+([Geffner & Domke, 2018](https://proceedings.neurips.cc/paper_files/paper/2018/file/dead35fa1512ad67301d09326177c42f-Paper.pdf)).[ref]Also, fit the slopes
+together. Controls are usually correlated with each other, so if you fit each slope separately, you'll correct for the same bad luck twice.[/ref]
+
+<details class="derivation" markdown="1">
+<summary>It's also a reweighting of the samples</summary>
+
+The intercept is linear in the values $f(X^{(m)})$, so we can write it as
+$\sum_m w_m \, f(X^{(m)})$, where the weights depend only on the controls, $g_k(X^{(m)})$. If $\boldsymbol{A}$ is the matrix from the code, with rows
+$(1, \boldsymbol{g}(X^{(m)})^\top)$, then the weights are
+
+$$
+\boldsymbol{w} = \boldsymbol{A} \, (\boldsymbol{A}^\top \boldsymbol{A})^{-1} \boldsymbol{e}_1
+$$
+
+where $\boldsymbol{e}_1 = (1, 0, \ldots, 0)^\top$. Since $\boldsymbol{A}^\top \boldsymbol{w} = \boldsymbol{e}_1$, the weights sum to one, and they make
+every control's average come out exactly right: $\sum_m w_m \, g_k(X^{(m)}) = 0$. So you can
+compute them once and reuse them for as many $f$'s as you like.
+
+</details>
+
+### Don't interpret the slope
+
+Usually, people run a regression to learn about the slope, and the intercept is an afterthought. Here, it's the other way around: **the
+intercept is the answer, and the slope is a nuisance.** That's good news, because slopes are hard to interpret.
+
+**Example.** We want a model's pass rate on a big pool of problems. Running the model is expensive, so we run it on a random sample.
+But we can look at the whole pool, so we know that half of the problems are hard, and half of them are long. Hard problems tend to be
+long: 80% of them are, compared to 20% of the easy ones. Here's how often the model passes:
+
+| | Short | Long |
+|---|---:|---:|
+| Easy | 80% | 90% |
+| Hard | 20% | 30% |
+
+Does length help? *Within* each row, yes: long problems are 10 points easier. But if we ignore difficulty, long problems pass 42% of the time, and short
+ones pass 68% of the time, so they look 26 points *harder*. This is [Simpson's paradox](https://en.wikipedia.org/wiki/Simpson%27s_paradox).
+Let $f(X)$ be $1$ if the model passes problem $X$, and $0$ if it fails, and use the centered indicators as controls,
+$g_1(x) \defeq \boldsymbol{1}[x \text{ is long}] - \frac{1}{2}$ and $g_2(x) \defeq \boldsymbol{1}[x \text{ is hard}] - \frac{1}{2}$:
+
+| Controls | $\lambda^*_1$ (long) | $\lambda^*_2$ (hard) | Variance left |
+|---|---:|---:|---:|
+| Long | $-0.26$ | | 93% |
+| Long, hard | $+0.10$ | $-0.60$ | 70% |
+
+Adding a control flipped the sign of the other one's slope. So which slope is right? If you want to know whether length *helps*, that's a
+real problem, and you'd better think about what you left out. But as control variates, **they're both right.** Each is the best you can do
+with the controls you have, and the estimate of the pass rate is unbiased with either one. In fact, if all you know is the length, then
+$+0.10$ is the *wrong* slope: it's worse than plain Monte Carlo, with 106% of the variance.
+
+<details class="derivation" markdown="1">
+<summary>Where does the flip come from?</summary>
+
+Let $Z$ be the group that $X$ belongs to (here, easy or hard). By the law of total covariance,
+
+$$
+\begin{aligned}
+&\Cov[f(X), g(X)] \\
+&= \underbrace{\E\bigl[ \Cov[f(X), g(X) \mid Z] \bigr]}_{\text{within groups}} \\
+&\; {}+ \underbrace{\Cov\bigl[ \E[f(X) \mid Z], \, \E[g(X) \mid Z] \bigr]}_{\text{between groups}}
+\end{aligned}
+$$
+
+The two terms can have opposite signs. In our example, with $g = g_1$, they're $0.016$ and $-0.081$. The total is $-0.065$, and dividing by $\Var[g_1(X)] = \frac{1}{4}$ gives $-0.26$.
+
+</details>
+
+The same goes for the rest of the fine print on regression. If $f$ isn't linear in $g$, or if you left out something important, your
+estimate is still fine. It just has more variance than it could have. The regression doesn't have to be *true*. It only has to be useful.
+
+What you can't get wrong is the mean. If $\E[g(X)]$ is really $\delta$, and not zero, then the estimate is off by $-\lambda \, \delta$, and more
+samples won't help. **You can be wrong about the slope, but not about the mean.**
 
 ## Where do control variates come from?
 
-We need a function that behaves like $f$, but whose mean we know. A general way to get one is a Taylor series. Suppose
-$X$ is a number and we know its mean, $m_1 \defeq \E[X]$. Expand $f$ around it:
+We need a function whose mean we *know*, and that *predicts* $f$. Here are two general recipes.
+
+### Expand $f$ in a Taylor series
+
+Suppose $X$ is a number and we know its mean, $m_1 \defeq \E[X]$. Expand $f$ around it:
 
 $$
 \widehat{f}(x) \defeq f(m_1) + f'(m_1) \, (x - m_1)
@@ -271,7 +418,7 @@ which approximates $\E[f(X)]$ by $\E[\widehat{f}(X)]$ (usually with a second-ord
 biased, because it ignores the remainder. Here, we use the samples to estimate the remainder:
 
 $$
-\E[f(X)] = \underbrace{\E[\widehat{f}(X)]}_{\text{delta method}} + \underbrace{\E\big[ f(X) - \widehat{f}(X) \big]}_{\text{Monte Carlo}}
+\E[f(X)] = \underbrace{\E[\widehat{f}(X)]}_{\text{delta method}} + \underbrace{\E\bigl[ f(X) - \widehat{f}(X) \bigr]}_{\text{Monte Carlo}}
 $$
 
 So the answer is unbiased no matter how bad the approximation is. A bad one just costs variance.
@@ -279,18 +426,58 @@ So the answer is unbiased no matter how bad the approximation is. A bad one just
 **Tangent or regression?** The Taylor slope is the tangent at the mean, which is the best line *near* the mean. The regression
 slope is the best line *where the samples are*. For $e^U$, they nearly agree: the tangent's slope is $e^{1/2} \approx
 1.65$, the best slope is $1.69$, and they cut the variance by $59\times$ and $61\times$. They come apart when $f$ is
-curved and $X$ is spread out. We'll see that happen below.
+curved and $X$ is spread out. We'll see that happen in the [KL example](#example-estimating-kl-divergence).[ref]The second-order term gives another control variate, $(x - m_1)^2 - \Var[X]$, if we also know the variance. Subtracting both terms cuts the variance for $e^U$ by about $1{,}400\times$. The catch is that each order needs another moment.[/ref]
 
-**Higher orders.** The second-order term gives another control variate, $(x - m_1)^2 - \Var[X]$, if we also know the
-variance. Subtracting both terms cuts the variance for $e^U$ by about $1{,}400\times$. The catch is that each order
-needs another moment.
+### Find good groups
 
-## Worked example: estimating KL divergence
+In the pass-rate example, the best control was a group: hard or easy. What makes a good group? Let $G = \gamma(X)$ be the group that $X$ belongs to, one of
+$J$, and use an indicator for each group as a control (centered, and leaving one out, because they sum to one). With the best slopes, we delete all
+of the variance *between* the groups, and what's left is the variance *within* them:
+
+$$
+\begin{aligned}
+\Var[f(X)] &= \underbrace{\Var\bigl[ \E[f(X) \mid G] \bigr]}_{\text{deleted}} \\
+&+ \underbrace{\E\bigl[ \Var[f(X) \mid G] \bigr]}_{\text{left}}
+\end{aligned}
+$$
+
+So, we want groups where $f$ barely varies. In other words, **group by your best guess of $f$**. Take any cheap function $h(x)$ that predicts $f(x)$, sort by it,
+and cut it into bins.
+
+This is what a regression tree does. At each step, it makes the split that most reduces the variance within the groups, which is exactly the variance
+that we get to delete. So a tree is a machine for finding control variates.
+
+**A few groups are plenty.** Suppose that each problem has its own pass rate, spread evenly between $0$ and $1$, and that $h$ predicts it perfectly. Then $J$
+equal bins delete $1 - \frac{1}{J^2}$ of the variance that $h$ could explain: 75% with two groups, and 96% with five.
+
+Two rules keep this honest, and they both come back to the mean:
+
+- **You need to know how big the groups are**, since that's the mean of each indicator. If you can compute $h$ on the whole pool, just count. If you
+  cut at the pool's quantiles, the groups are all the same size.
+- **Don't pick the groups by looking at the same samples.** If you search enough groups, some of them will look different by luck, and then
+  you'll correct for bad luck that never happened.[ref]I simulated 200 meaningless groupings, each splitting 40 samples at random. Picking the one with
+  the biggest gap in the average of $f$, and correcting for it, had about 18% *more* variance than plain Monte Carlo.[/ref] As with the slopes, use other
+  samples, or grow the tree on half of them and use it on the other half.
+
+**Ask the model.** If $x$ is a prompt, then where do we get $h$? The language model has already read the prompt, so look at its hidden state, $\phi(x)$,
+after the last token. We can compute it for the whole pool, because we don't have to generate anything. A linear probe on $\phi(x)$ can predict whether the model
+is about to succeed, and it does so better than the length of the prompt or its words ([Lugoloobi et al., 2026](https://arxiv.org/abs/2602.09924)).
+We could use every coordinate of $\phi(X) - \E[\phi(X)]$ as a control, but there are thousands of them, so we'd run out of samples. Instead, fit the probe on other data,
+and use its prediction as a single control:
+
+$$
+g(x) \defeq h(\phi(x)) - \E[h(\phi(X))]
+$$
+
+We don't have to trust the probe, because we still fit the slope. If the probe is any good, we'll lean on it. If it's useless, the slope will be close to
+zero.
+
+## Example: estimating KL divergence
 
 Let's put this to work. We want
 
 $$
-\mathrm{KL}(p \,\|\, q) = \E_{X \sim p}\!\left[ \log \frac{p(X)}{q(X)} \right]
+\KL(p \,\|\, q) = \E_{X \sim p}\!\left[ \log \frac{p(X)}{q(X)} \right]
 $$
 
 where $p$ and $q$ are too big to sum over, but we can sample from $p$ and evaluate both.
@@ -336,14 +523,10 @@ the points fall.
 <div id="cv-kl"></div>
 <script defer src="/blog/js/control-variates-kl.js"></script>
 
-**$k_3$ is the tangent line.** It's the Taylor recipe from above, applied to $-\log r$ at the mean, $\E[r(X)] = 1$:
+### $k_3$ is the tangent line
 
-$$
--\log r \approx -(r - 1)
-$$
-
-What's left after subtracting the first-order term is exactly $k_3$. We can't go to second order, because the
-mean of $\frac{1}{2}(r(X) - 1)^2$ is $\frac{1}{2} \chi^2(q \,\|\, p)$ (defined below), which we don't know.
+It's the Taylor recipe, applied to $-\log r$ at the mean, $\E[r(X)] = 1$. The first-order term is $-(r - 1)$, and what's left after subtracting it is exactly $k_3$.[ref]We
+can't go to second order, because the mean of $\frac{1}{2}(r(X) - 1)^2$ is $\frac{1}{2} \chi^2(q \,\|\, p)$, which we don't know. ($\chi^2$ is defined below.)[/ref]
 
 In the figure, the curve, $-\log(1 + g)$, has slope $-1$ at $g = 0$. A convex curve is never
 below its tangents, so when we slide points along the tangent to the vertical axis, they all land at zero or
@@ -351,7 +534,7 @@ above. That's why **$k_3$ is never negative**: $-\log r + (r - 1) \ge 0$ for all
 $q$: a line through the origin with any other slope cuts through the curve.
 
 <details class="derivation" markdown="1">
-<summary>Derivation</summary>
+<summary>Why is it the only one?</summary>
 
 For a slope of $-a$ with $a > 0$, each sample contributes $h(r) \defeq -\log r + a \, (r - 1)$. This is convex in $r$, and $h'(r) = -\frac{1}{r} + a = 0$ at $r = \frac{1}{a}$, so
 
@@ -376,14 +559,14 @@ thing in real language models
 ([Amini et al., 2025](https://arxiv.org/abs/2504.10637)), where the outliers were often negative
 reviews that the model liked before it was tuned to be positive.
 
-### The best slope
+### When does $k_3$ help?
 
 We can work out the best slope for any $p$ and $q$:
 
 $$
 \begin{aligned}
 \lambda^* &= \frac{\Cov[f(X), g(X)]}{\Var[g(X)]} \\[4pt]
-&= - \frac{\mathrm{KL}(p \,\|\, q) + \mathrm{KL}(q \,\|\, p)}{\chi^2(q \,\|\, p)}
+&= - \frac{\KL(p \,\|\, q) + \KL(q \,\|\, p)}{\chi^2(q \,\|\, p)}
 \end{aligned}
 $$
 
@@ -402,9 +585,9 @@ $$
 \end{aligned}
 $$
 
-The second expectation is $\mathrm{KL}(p \,\|\, q)$. In the first, the ratio $r(X)$ turns an
+The second expectation is $\KL(p \,\|\, q)$. In the first, the ratio $r(X)$ turns an
 expectation under $p$ into one under $q$, which gives
-$\E_{X \sim q}\!\left[ \log \frac{p(X)}{q(X)} \right] = -\mathrm{KL}(q \,\|\, p)$.
+$\E_{X \sim q}\!\left[ \log \frac{p(X)}{q(X)} \right] = -\KL(q \,\|\, p)$.
 
 </details>
 
@@ -419,7 +602,7 @@ Here are the exact variances for our movie reviews: $\Var[f(X)]$ for plain Monte
 
 <div style="overflow-x:auto" markdown="1">
 
-| $\beta$ | $\mathrm{KL}$ | Monte Carlo | $k_3$ | best slope |
+| $\beta$ | $\KL$ | Monte Carlo | $k_3$ | best slope |
 |---:|---:|---:|---:|---:|
 | 0.1 | 0.014 | 0.028 | 0.0008 | 0.0008 |
 | 0.25 | 0.086 | 0.17 | 0.035 | 0.029 |
@@ -450,30 +633,30 @@ precision, which may also have played a role. It's worth checking that $\bar{r}$
 ### Go token by token
 
 The trouble is the product. Can we find a better control variate? A review is a sequence of
-tokens, $X = (Z_1, \ldots, Z_N)$, where the length, $N$, is also random.[ref]The last token, $Z_N$, is a special symbol that ends the review.[/ref] Let $R_t$ be the ratio for just the $t$-th token, given the tokens before it, $Z_{<t} \defeq (Z_1, \ldots, Z_{t-1})$:
+tokens, $X = (Z_1, \ldots, Z_T)$, where the length, $T$, is also random.[ref]The last token, $Z_T$, is a special symbol that ends the review.[/ref] Let $R_t$ be the ratio for just the $t$-th token, given the tokens before it, $Z_{\lt t} \defeq (Z_1, \ldots, Z_{t-1})$:
 
 $$
-R_t \defeq \frac{q(Z_t \mid Z_{<t})}{p(Z_t \mid Z_{<t})}
+R_t \defeq \frac{q(Z_t \mid Z_{\lt t})}{p(Z_t \mid Z_{\lt t})}
 $$
 
-The ratio for the whole review is their product, $r(X) = \prod_{t=1}^N R_t$.
+The ratio for the whole review is their product, $r(X) = \prod_{t=1}^T R_t$.
 
 For the same reason as before, each ratio has mean one, given the past:
 
 $$
-\E[R_t \mid Z_{<t}] = \sum_z p(z \mid Z_{<t}) \, \frac{q(z \mid Z_{<t})}{p(z \mid Z_{<t})} = 1
+\E[R_t \mid Z_{\lt t}] = \sum_z p(z \mid Z_{\lt t}) \, \frac{q(z \mid Z_{\lt t})}{p(z \mid Z_{\lt t})} = 1
 $$
 
 So each $R_t - 1$ has mean zero, no matter what came before it, and so does their sum:
 
 $$
-g_{\text{tok}}(X) \defeq \sum_{t=1}^N (R_t - 1)
+g_{\text{tok}}(X) \defeq \sum_{t=1}^T (R_t - 1)
 $$
 
-It *adds up* the ratios instead of multiplying them. Since $f(X) = -\sum_{t=1}^N \log R_t$ is also a sum, using a slope of $-1$ applies $k_3$ to each token:
+It *adds up* the ratios instead of multiplying them. Since $f(X) = -\sum_{t=1}^T \log R_t$ is also a sum, using a slope of $-1$ applies $k_3$ to each token:
 
 $$
-f(X) + g_{\text{tok}}(X) = \sum_{t=1}^N \big( (R_t - 1) - \log R_t \big)
+f(X) + g_{\text{tok}}(X) = \sum_{t=1}^T \bigl( (R_t - 1) - \log R_t \bigr)
 $$
 
 This is still unbiased and never negative, it uses the same numbers, and there's no product left to blow up:
@@ -493,222 +676,9 @@ This is still unbiased and never negative, it uses the same numbers, and there's
 The token-by-token version beats the original at every $\beta$. But a slope of $-1$ still goes wrong eventually: at $\beta = 2$, it's worse than plain
 Monte Carlo. The best slope never is.
 Picking a good $g$ and picking a good slope are different problems, and it pays to solve both. (Press "Token by token" in the figure. The points
-are no longer on the curve, but they're still above the tangent line.)
+are no longer on the curve, but they're still above the tangent line.) There's also a [numerical trap](#appendix-a-numerical-trap) to avoid.
 
-### A numerical trap
-
-Here's a cruel twist. $k_3$ works best when $p$ and $q$ are close, and that's exactly when it's hard to compute. If $\log r(x) = -10^{-4}$, then
-$r(x) - 1$ and $\log r(x)$ agree to about four digits, and we subtract one from the other. In single precision,
-
-```python
-import numpy as np
-x = np.float32(-1e-4)      # log r
-(np.exp(x) - 1) - x        # -1.7e-08   negative!
-np.expm1(x) - x            #  5.0e-09   correct
-```
-
-So much for never being negative. The culprit is `exp(x) - 1`: rounding $r(x)$ to single precision can be off
-by as much as $6 \times 10^{-8}$, which is bigger than the answer, about $\tfrac{1}{2} (\log r(x))^2 = 5 \times 10^{-9}$. In our language model with
-$\beta = 10^{-5}$, the obvious code overestimates the KL divergence by a factor of over 400. Using `expm1` fixes it.
-
-The subtraction that remains also cancels, but it's not a problem until much closer to zero, where a Taylor series takes over. The log-ratio itself needs care too, since it's the
-difference of two log-probabilities. It's better to compute it from the differences of the logits. [Amos (2026)](https://arxiv.org/abs/2611.18511) works
-this out for $k_3$ and several other estimators. The same kind of cancellation shows up in the gradient
-of the cross-entropy loss ([Barron et al., 2026](https://arxiv.org/abs/2610.31642)) and in PyTorch's KL
-divergence, which can come out negative ([Yang et al., 2026](https://arxiv.org/abs/2611.30835)).
-
-## More than one control variate
-
-If one is good, are more better? Suppose we have $k$ functions, and stack them into a vector,
-$\boldsymbol{g}(X) \defeq (g_1(X), \ldots, g_k(X))$, with $\E[\boldsymbol{g}(X)] = \boldsymbol{0}$. This is multiple regression: put $g_j(X^{(m)})$ in row $m$ and column $j$ of a matrix, add a column of ones, and
-report the intercept.
-
-```python
-def control_variates(f, G):
-    # f[m] = f(X^(m)) and G[m,j] = g_j(X^(m)), where E[g_j(X)] = 0
-    A = np.column_stack([np.ones(len(f)), G])
-    return np.linalg.lstsq(A, f, rcond=None)[0][0]
-```
-
-Everything carries over. Write $\boldsymbol{\Sigma} \defeq \Var[\boldsymbol{g}(X)]$ for the $k \times k$ covariance matrix of the controls, and $\boldsymbol{c} \defeq \Cov[\boldsymbol{g}(X), f(X)]$ for the vector of their covariances with $f(X)$:
-
-<div style="overflow-x:auto" markdown="1">
-
-| | One | Many |
-|---|---|---|
-| Unbiased estimators | a line | a plane (or bigger) |
-| Best slope | $\frac{\Cov[f(X), \, g(X)]}{\Var[g(X)]}$ | $\boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ |
-| Variance left over | $1 - \rho^2$ | $1 - R^2$ |
-
-</div>
-
-$R^2$ is the usual one from regression: the fraction of $\Var[f(X)]$ that's explained by
-$\boldsymbol{g}(X)$. Usually, we want a high $R^2$ to brag about our model. Here, it's exactly the
-fraction of the variance that we get to delete:
-
-$$
-R^2 = \frac{\boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}}{\Var[f(X)]}
-$$
-
-<details class="derivation" markdown="1">
-<summary>Derivation</summary>
-
-For a vector of slopes, $\boldsymbol{\lambda} \in \mathbb{R}^k$,
-
-$$
-\begin{aligned}
-&\Var[f(X) - \boldsymbol{\lambda}^\top \boldsymbol{g}(X)] \\
-&= \Var[f(X)] - 2 \boldsymbol{\lambda}^\top \boldsymbol{c} + \boldsymbol{\lambda}^\top \boldsymbol{\Sigma} \, \boldsymbol{\lambda}
-\end{aligned}
-$$
-
-This is a convex quadratic. Setting its gradient to zero gives the normal equations, $\boldsymbol{\Sigma} \boldsymbol{\lambda}^* = \boldsymbol{c}$, which say
-that what's left over is uncorrelated with every control. Plugging in $\boldsymbol{\lambda}^* = \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$ leaves $\Var[f(X)] - \boldsymbol{c}^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{c}$.
-
-</details>
-
-**Example.** Back to $\E[e^U]$. We know the mean of every power of $U$, so
-$g_j(u) = u^j - \frac{1}{j+1}$. This is polynomial regression:
-
-| Controls | Variance reduction |
-|---|---:|
-| $U$ | $61\times$ |
-| $U, U^2$ | $8{,}700\times$ |
-| $U, U^2, U^3$ | $2{,}200{,}000\times$ |
-
-**Example.** Back to KL. If $X \sim p$ is a standard Gaussian, then $g_1(x) = x$ and $g_2(x) = x^2 - 1$
-also have $\E[g_1(X)] = \E[g_2(X)] = 0$. If $q$ is *any* other Gaussian, then $\log \frac{p(x)}{q(x)}$ is a
-quadratic in $x$, so $R^2 = 1$. **Regression gives the exact KL divergence from three
-distinct samples.** Of course, there's a formula in this case, but it shows how much a better
-control variate can matter.[ref]This works for any
-exponential family, because the log-ratio is linear in the sufficient statistics. The controls
-are the sufficient statistics minus their means under $p$.[/ref]
-
-Some things to know, all familiar from regression:
-
-- **The slopes have to be fit together.** Controls are usually correlated with each other, so if you
-  fit each slope separately, you'll correct for the same bad luck twice.
-- **More controls never hurt, if you know the best slopes.** Projecting onto a bigger space can only
-  get you closer.
-- **More controls might not buy much.** In the token-by-token estimator, we could give each previous
-  token its own slope. For our movie reviews, that lowers the variance by less than 2 percent more, because one
-  slope is already about right for all of them.
-- **You have to estimate the slopes.** Each slope adds noise. If everything is jointly Gaussian,
-  fitting $k$ slopes to $M$ samples inflates the variance by $\frac{M-2}{M-k-2}$
-  ([Lavenberg & Welch, 1981](https://doi.org/10.1287/mnsc.27.3.322)). That's nothing when
-  $k \ll M$ and a catastrophe when $k \approx M$. This is overfitting, and the usual remedies
-  apply, such as ridge regression
-  ([Geffner & Domke, 2018](https://proceedings.neurips.cc/paper_files/paper/2018/file/dead35fa1512ad67301d09326177c42f-Paper.pdf)).
-
-**It's also a reweighting.** The intercept is linear in the values $f(X^{(m)})$, so we can write it as
-$\sum_m w_m \, f(X^{(m)})$, where the weights depend only on the controls, $g_j(X^{(m)})$. If $\boldsymbol{A}$ is the matrix from the code, with rows
-$(1, \boldsymbol{g}(X^{(m)})^\top)$, then the weights are
-
-$$
-\boldsymbol{w} = \boldsymbol{A} \, (\boldsymbol{A}^\top \boldsymbol{A})^{-1} \boldsymbol{e}_1
-$$
-
-where $\boldsymbol{e}_1 = (1, 0, \ldots, 0)^\top$. Since $\boldsymbol{A}^\top \boldsymbol{w} = \boldsymbol{e}_1$, the weights sum to one, and they make
-every control's average come out exactly right: $\sum_m w_m \, g_j(X^{(m)}) = 0$. So you can
-compute them once and reuse them for as many $f$'s as you like.
-
-### Don't interpret the slope
-
-Usually, people run a regression to learn about the slope, and the intercept is an afterthought. Here, it's the other way around: **the
-intercept is the answer, and the slope is a nuisance.** That's good news, because slopes are hard to interpret.
-
-**Example.** We want a model's pass rate on a big pool of problems. Running the model is expensive, so we run it on a random sample.
-But we can look at the whole pool, so we know that half of the problems are hard, and half of them are long. Hard problems tend to be
-long: 80% of them are, compared to 20% of the easy ones. Here's how often the model passes:
-
-| | Short | Long |
-|---|---:|---:|
-| Easy | 80% | 90% |
-| Hard | 20% | 30% |
-
-Does length help? *Within* each row, yes: long problems are 10 points easier. But if we ignore difficulty, long problems pass 42% of the time, and short
-ones pass 68% of the time, so they look 26 points *harder*. This is [Simpson's paradox](https://en.wikipedia.org/wiki/Simpson%27s_paradox).
-Let $f(X)$ be $1$ if the model passes problem $X$, and $0$ if it fails, and use the centered indicators as controls,
-$g_1(x) \defeq \boldsymbol{1}[x \text{ is long}] - \frac{1}{2}$ and $g_2(x) \defeq \boldsymbol{1}[x \text{ is hard}] - \frac{1}{2}$:
-
-| Controls | $\lambda^*_1$ (long) | $\lambda^*_2$ (hard) | Variance left |
-|---|---:|---:|---:|
-| Long | $-0.26$ | | 93% |
-| Long, hard | $+0.10$ | $-0.60$ | 70% |
-
-Adding a control flipped the sign of the other one's slope. So which slope is right? If you want to know whether length *helps*, that's a
-real problem, and you'd better think about what you left out. But as control variates, **they're both right.** Each is the best you can do
-with the controls you have, and the estimate of the pass rate is unbiased with either one. In fact, if all you know is the length, then
-$+0.10$ is the *wrong* slope: it's worse than plain Monte Carlo, with 106% of the variance.
-
-<details class="derivation" markdown="1">
-<summary>Where does the flip come from?</summary>
-
-Let $Z$ be the group that $X$ belongs to (here, easy or hard). By the law of total covariance,
-
-$$
-\begin{aligned}
-&\Cov[f(X), g(X)] \\
-&= \underbrace{\E\big[ \Cov[f(X), g(X) \mid Z] \big]}_{\text{within groups}} \\
-&\; {}+ \underbrace{\Cov\big[ \E[f(X) \mid Z], \, \E[g(X) \mid Z] \big]}_{\text{between groups}}
-\end{aligned}
-$$
-
-The two terms can have opposite signs. In our example, with $g = g_1$, they're $0.016$ and $-0.081$. The total is $-0.065$, and dividing by $\Var[g_1(X)] = \frac{1}{4}$ gives $-0.26$.
-
-</details>
-
-The same goes for the rest of the fine print on regression. If $f$ isn't linear in $g$, or if you left out something important, your
-estimate is still fine. It just has more variance than it could have. The regression doesn't have to be *true*. It only has to be useful.
-
-What you can't get wrong is the mean. If $\E[g(X)]$ is really $\delta$, and not zero, then the estimate is off by $-\lambda \, \delta$, and more
-samples won't help. **You can be wrong about the slope, but not about the mean.**
-
-### How to find good groups
-
-In that example, leaving out a group flipped the slope. Which groups should we look for? Let $G = \gamma(X)$ be the group that $X$ belongs to, one of
-$K$, and use an indicator for each group as a control (centered, and leaving one out, because they sum to one). With the best slopes, we delete all
-of the variance *between* the groups, and what's left is the variance *within* them:
-
-$$
-\begin{aligned}
-\Var[f(X)] &= \underbrace{\Var\big[ \E[f(X) \mid G] \big]}_{\text{deleted}} \\
-&+ \underbrace{\E\big[ \Var[f(X) \mid G] \big]}_{\text{left}}
-\end{aligned}
-$$
-
-So, we want groups where $f$ barely varies. In other words, **group by your best guess of $f$**. Take any cheap function $h(x)$ that predicts $f(x)$, sort by it,
-and cut it into bins.
-
-This is what a regression tree does. At each step, it makes the split that most reduces the variance within the groups, which is exactly the variance
-that we get to delete. So a tree is a machine for finding control variates.
-
-**A few groups are plenty.** Suppose that each problem has its own pass rate, spread evenly between $0$ and $1$, and that $h$ predicts it perfectly. Then $K$
-equal bins delete $1 - \frac{1}{K^2}$ of the variance that $h$ could explain: 75% with two groups, and 96% with five.
-
-Two rules keep this honest, and they both come back to the mean:
-
-- **You need to know how big the groups are**, since that's the mean of each indicator. If you can compute $h$ on the whole pool, just count. If you
-  cut at the pool's quantiles, the groups are all the same size.
-- **Don't pick the groups by looking at the same samples.** If you search enough groups, some of them will look different by luck, and then
-  you'll correct for bad luck that never happened.[ref]I simulated 200 meaningless groupings, each splitting 40 samples at random. Picking the one with
-  the biggest gap in the average of $f$, and correcting for it, had about 18% *more* variance than plain Monte Carlo.[/ref] As with the slopes, use a pilot
-  sample, or grow the tree on half $A$ and use it on half $B$.
-
-**Ask the model.** If $x$ is a prompt, then where do we get $h$? The language model has already read the prompt, so look at its hidden state, $\phi(x)$,
-after the last token. We can compute it for the whole pool, because we don't have to generate anything. A linear probe on $\phi(x)$ can predict whether the model
-is about to succeed, and it does so better than the length of the prompt or its words ([Lugoloobi et al., 2026](https://arxiv.org/abs/2602.09924)).
-We could use every coordinate of $\phi(X) - \E[\phi(X)]$ as a control, but there are thousands of them, so we'd run out of samples. Instead, fit the probe on other data,
-and use its prediction as a single control:
-
-$$
-g(x) \defeq h(\phi(x)) - \E[h(\phi(X))]
-$$
-
-We don't have to trust the probe, because we still fit the slope. If the probe is any good, we'll lean on it. If it's useless, the slope will be close to
-zero.
-
-## Worked example: luck in reinforcement learning
+## Example: luck in reinforcement learning
 
 Baselines are usually introduced as a trick that you need to make REINFORCE work: subtract the average
 reward, the variance goes down, moving on. I think that undersells them. A baseline is an answer to
@@ -768,7 +738,19 @@ The model learns from comparing its attempts: this one worked, and that one didn
 It just makes everything it tried on an easy task look brilliant, and everything it tried on a hard one
 look foolish.
 
-So take it out. For every task,
+So take it out. On every task, the score, $\nabla \log p_\theta(Y \mid X)$, has mean zero, so it's a control variate, and *each task can have its own slope*, $b(x)$:
+
+$$
+\bigl( r(X, Y) - b(X) \bigr) \; \nabla \log p_\theta(Y \mid X)
+$$
+
+With $b(x) = v(x)$, we grade the attempt against what we expected on *this* task. With one constant, $b(x) = \mu$, for every task, we grade it
+against what we expected on a *typical* task, and the luck of the draw stays in.
+
+<details class="derivation" markdown="1">
+<summary>Why is the mean zero, and what does the wrong baseline cost?</summary>
+
+The probabilities always sum to one, so their gradients sum to zero:
 
 $$
 \begin{aligned}
@@ -778,24 +760,19 @@ $$
 \end{aligned}
 $$
 
-so the score is a control variate, and *each task can have its own slope*, $b(x)$:
-
-$$
-\big( r(X, Y) - b(X) \big) \; \nabla \log p_\theta(Y \mid X)
-$$
-
-With $b(x) = v(x)$, we grade the attempt against what we expected on *this* task. With one constant, $b(x) = \mu$, for every task, we grade it
-against what we expected on a *typical* task, and the luck of the draw stays in. The geometry tells us what that costs. If $b^*(x)$ is the best slope for task $x$, using $b(x)$ instead adds
+The geometry tells us what the wrong baseline costs. If $b^*(x)$ is the best slope for task $x$, using $b(x)$ instead adds
 
 $$
 \begin{aligned}
-&\big( b(x) - b^*(x) \big)^2 \\
+&\bigl( b(x) - b^*(x) \bigr)^2 \\
 &\quad \cdot \E\!\left[ \left\| \nabla \log p_\theta(Y \mid X) \right\|^2 \middle| X = x \right]
 \end{aligned}
 $$
 
-to the variance given $X = x$.[ref]This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
-$b^*(x) = \frac{\E\left[ r(X, Y) \, \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}$, a weighted average of the reward. It's usually close to $v(x)$, but not equal to it.[/ref]
+to the variance given $X = x$. This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
+$b^*(x) = \frac{\E\left[ r(X, Y) \, \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}$, a weighted average of the reward. It's usually close to $v(x)$, but not equal to it.
+
+</details>
 
 <div id="cv-rl"></div>
 <script defer src="/blog/js/control-variates-rl.js"></script>
@@ -805,7 +782,12 @@ impossible one, which has no right answers. The red bars show how noisy each tas
 exact variance given $X = x$, summed over the coordinates), and they're wider for tasks that are more common.
 
 Slide the mix to make the tasks easier or harder. If the tasks were all alike, one baseline would do. It's the *mix* that breaks it: the more
-the pass rates differ, the more luck there is in the draw. Here are the numbers when all four kinds are
+the pass rates differ, the more luck there is in the draw.
+
+<details class="derivation" markdown="1">
+<summary>The numbers</summary>
+
+Here's the noise when all four kinds are
 equally common, at the start and near the end of training:
 
 <div style="overflow-x:auto" markdown="1">
@@ -823,6 +805,8 @@ equally common, at the start and near the end of training:
 
 </div>
 
+</details>
+
 **Look at the impossible task.** There's nothing to learn from it: every attempt fails, so its true gradient is zero.
 Without a baseline, that's exactly what it contributes. But a shared baseline says that every failure is
 *worse than expected*, so the model runs away from whatever it just tried. The next time, it
@@ -833,7 +817,9 @@ the higher the shared baseline, and the worse this gets. By the end, the impossi
 With its own baseline, we expected to fail, and we failed. No surprise, no update. The same goes for tasks that the
 model has mastered. **What's left is the tasks in between, where the outcome is still in doubt.**
 
-### Where do the expectations come from?
+### Where do baselines come from?
+
+We need to know what to expect, $v(x)$, before we can grade against it. There are a few places to look.
 
 **From other attempts.** Draw one task, $X$, and make $M$ attempts at it, $Y^{(1)}, \ldots, Y^{(M)} \simiid p_\theta(\cdot \mid X)$. Grade each attempt against the average of the others:
 
@@ -858,6 +844,9 @@ model, right now? It changes as the model learns. The second, $d(x)$, is closer 
 Only the second one can tell apart a task that's impossible from one that the model can't solve *yet*. They look the same to the
 model, because it fails every time.
 
+<details class="derivation" markdown="1">
+<summary>Two more places to look: groups of tasks, and the model itself</summary>
+
 **From groups of tasks.** The score has mean zero for *every* task, so any function of the task is a valid baseline, and we don't need to know how big the groups are.
 Group the tasks by how often you expect the model to pass, and grade each attempt against the average reward of the *other* tasks in its group. This is in between one
 baseline for all and one per task, and it works even if you only make one attempt at each task.
@@ -866,6 +855,8 @@ baseline for all and one per task, and it works even if you only make one attemp
 You can also let it watch the attempt unfold: when grading token $t$, the baseline can depend on everything before token $t$, but nothing after. If it peeks, then it's no longer independent
 of the choice that it's grading. [POISE](https://arxiv.org/abs/2605.07579) peeks at whole attempts, and has a neat way out: it makes two attempts at each task, and uses the
 features of one to grade the other.
+
+</details>
 
 ### Did the model get better, or did the tasks get easier?
 
@@ -880,7 +871,9 @@ $g(X) \defeq d(X) - \E[d(X)]$, regress the rewards on it, and report the interce
 score was the pass rate of a different model that finds different tasks difficult. With batches of 64 tasks, regression cut the variance
 by a factor of 2.2.[/ref] What remains is the luck of the attempt, which no difficulty score can explain.
 
-**It can even change who wins.** Suppose half of the tasks are easy, and half are hard. Model A passes 90% of the easy ones and 30% of the hard
+### Which model is better?
+
+Luck of the draw can even change who wins. Suppose half of the tasks are easy, and half are hard. Model A passes 90% of the easy ones and 30% of the hard
 ones. Model B passes 80% and 20%, so A is better at both. Test each model on its own sample of 10 tasks. Suppose A gets 3 easy tasks, and B gets 7.
 That's not such bad luck: one sample in six has 3 easy tasks or fewer. Here's what to expect:
 
@@ -896,9 +889,9 @@ $g(x) \defeq \boldsymbol{1}[x \text{ is easy}] - \frac{1}{2}$, sees the luck, an
 The corrected scores are the true pass rates.
 
 This works because the imbalance was an accident. If someone *always* gives A the harder tasks, then $\E[g(X)]$ isn't zero for A, and
-we're back to being wrong about the mean. You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
+we're back to being wrong about the mean.[ref]You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
 two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
-just removing noise.
+just removing noise.[/ref]
 
 ## You've seen this before
 
@@ -906,17 +899,34 @@ Once you know the picture, you find it all over the place. Each of these is a ch
 of $g$ and a choice of slope. The interesting question is whether it's the *best*
 slope.
 
-**Rao-Blackwellization.** Replace $f(X)$ with $\E[f(X) \mid T]$, for some statistic $T = t(X)$.
-This is the control variate $f(X) - \E[f(X) \mid T]$ with $\lambda = 1$. Is that the
-best slope? Yes! The conditional expectation is itself a projection, so $\Cov\big[ \E[f(X) \mid T], \; f(X) - \E[f(X) \mid T] \big] = 0$, and we land
+<div style="overflow-x:auto" markdown="1">
+
+| Method | Control variate | Slope | Best? |
+|---|---|---|---|
+| Rao-Blackwellization | $f(X) - \E[f(X) \mid S]$ | $1$ | yes |
+| [Policy-gradient](/blog/the-likelihood-ratio-gradient/) baseline | $\nabla \log p_\theta(X)$ | the baseline | close, if it's $v(x)$ |
+| Self-normalized importance sampling | $w(X) - 1$ | $\widehat{\mu}$ | usually not |
+| Post-stratification | group indicators | fitted | as $M \to \infty$ |
+| Randomized experiments | luck of the assignment | fitted | as $M \to \infty$ |
+| SVRG | the old gradient | $1$ | close, if it's not too old |
+| $k_3$ | $r(X) - 1$ | $-1$ | only if $p \approx q$ |
+
+</div>
+
+<details class="derivation" markdown="1">
+<summary>Rao-Blackwellization</summary>
+
+Replace $f(X)$ with $\E[f(X) \mid S]$, for some statistic $S = s(X)$.
+This is the control variate $f(X) - \E[f(X) \mid S]$ with $\lambda = 1$. Is that the
+best slope? Yes! The conditional expectation is itself a projection, so $\Cov\bigl[ \E[f(X) \mid S], \; f(X) - \E[f(X) \mid S] \bigr] = 0$, and we land
 exactly on the foot.
 
-**Baselines in policy gradient.** We just saw this one. More generally, the
-[likelihood-ratio gradient](/blog/the-likelihood-ratio-gradient/) of $\E_{X \sim p_\theta}[r(X)]$ is estimated by $f(X) = r(X) \, \nabla \log p_\theta(X)$, the control variate is
-$g(X) = \nabla \log p_\theta(X)$, and the baseline is the slope.
+</details>
 
-**Self-normalized importance sampling.** In
-[importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X^{(1)}, \ldots, X^{(M)} \simiid q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
+<details class="derivation" markdown="1">
+<summary>Self-normalized importance sampling</summary>
+
+In [importance sampling](/blog/importance-sampling/), we want $\E_{X \sim p}[f(X)]$, but we sample $X^{(1)}, \ldots, X^{(M)} \simiid q$ and use the weights $w(x) \defeq p(x)/q(x)$. Since
 $\E_{X \sim q}[w(X)] = 1$, we have a free control variate, $w(X) - 1$. Dividing by the sum of the weights
 uses it. The self-normalized estimate is
 
@@ -929,7 +939,7 @@ Multiply through by the denominator, divide by $M$, and rearrange:
 $$
 \begin{aligned}
 \widehat{\mu} &= \frac{1}{M} \sum_{m=1}^M w(X^{(m)}) \, f(X^{(m)}) \\
-&- \widehat{\mu} \cdot \frac{1}{M} \sum_{m=1}^M \big( w(X^{(m)}) - 1 \big)
+&- \widehat{\mu} \cdot \frac{1}{M} \sum_{m=1}^M \bigl( w(X^{(m)}) - 1 \bigr)
 \end{aligned}
 $$
 
@@ -938,39 +948,79 @@ not the best one. If $p$ and $q$ are both normalized, regressing $w(X^{(m)}) \, 
 better, except when estimating small probabilities
 ([Hesterberg, 1995](https://doi.org/10.1080/00401706.1995.10484303)).
 
-**Post-stratification.** Suppose we know how big each group in the population is. Let $G = \gamma(X)$ be the group that $X$ belongs to, where we know $\Pr[G = k]$ for each group $k$.
-Regress on the centered indicators, $\boldsymbol{1}[G = k] - \Pr[G = k]$ (leaving out one group), and the intercept is $\sum_k \Pr[G = k] \, \bar{f}_k$, where $\bar{f}_k$ is the average of $f$ over the samples from group $k$.
+</details>
 
-**Randomized experiments.** Give half of the students a new textbook, at random, and compare the two groups' average scores at the end of the year.
+<details class="derivation" markdown="1">
+<summary>Post-stratification</summary>
+
+Suppose we know how big each group in the population is. Let $G = \gamma(X)$ be the group that $X$ belongs to, where we know $\Pr[G = j]$ for each group $j$.
+Regress on the centered indicators, $\boldsymbol{1}[G = j] - \Pr[G = j]$ (leaving out one group), and the intercept is $\sum_j \Pr[G = j] \, \bar{f}_j$, where $\bar{f}_j$ is the average of $f$ over the samples from group $j$.
+
+</details>
+
+<details class="derivation" markdown="1">
+<summary>Randomized experiments</summary>
+
+Give half of the students a new textbook, at random, and compare the two groups' average scores at the end of the year.
 Suppose we also have their scores from the *previous* year. The textbook can't have changed those, and the groups were chosen at random, so the difference between the
 groups' previous averages has mean zero. Whatever difference we see is luck, so regress it out. This is called regression
 adjustment, or CUPED if you work on websites ([Deng et al., 2013](https://exp-platform.com/cuped/)). It doesn't matter if the linear model is
 wrong ([Lin, 2013](https://arxiv.org/abs/1208.2301)), because it's the *randomization* that tells us the mean. Without it, you have to trust the model.
 
-**SVRG.** The stochastic variance-reduced gradient
+</details>
+
+<details class="derivation" markdown="1">
+<summary>SVRG</summary>
+
+The stochastic variance-reduced gradient
 ([Johnson & Zhang, 2013](https://papers.nips.cc/paper/2013/hash/ac1dd209cbcc5e5d1c6e28598e8cbbe8-Abstract.html))
-corrects an example's gradient using the same example's gradient at an old iterate, $\widetilde{\theta}$. To minimize $\frac{1}{N} \sum_{j=1}^N \ell_j(\theta)$, draw an example, $J \sim \text{Uniform}\{1, \ldots, N\}$, and use
+corrects an example's gradient using the same example's gradient at an old iterate, $\widetilde{\theta}$. To minimize $\frac{1}{N} \sum_{n=1}^N \ell_n(\theta)$, draw an example, $J \sim \text{Uniform}\{1, \ldots, N\}$, and use
 
 $$
-\nabla \ell_J(\theta) - \Big( \nabla \ell_J(\widetilde{\theta}) - \frac{1}{N} \sum_{j=1}^N \nabla \ell_j(\widetilde{\theta}) \Big)
+\nabla \ell_J(\theta) - \Bigl( \nabla \ell_J(\widetilde{\theta}) - \frac{1}{N} \sum_{n=1}^N \nabla \ell_n(\widetilde{\theta}) \Bigr)
 $$
 
 The slope is fixed at $1$, which is about right when
-the old iterate is close to the current one.[ref]This also connects to momentum. STORM
-    ([Cutkosky & Orabona, 2019](https://arxiv.org/abs/1905.10018)) keeps a running average of gradients, like
-    momentum, but first corrects the old average with the same example's change in gradient. That
-    correction is a control variate. Without it, you get ordinary momentum.[/ref]
+the old iterate is close to the current one.
 
-## Summary
+This also connects to momentum. STORM
+([Cutkosky & Orabona, 2019](https://arxiv.org/abs/1905.10018)) keeps a running average of gradients, like
+momentum, but first corrects the old average with the same example's change in gradient. That
+correction is a control variate. Without it, you get ordinary momentum.
 
-- A control variate is error you can see. Use it to correct for error you can't.
-- To use one, run a regression and report the intercept.
-- To understand one, draw a right triangle.
-- If you have more than one, it's multiple regression, and $1 - R^2$ is what's left.
-- Report the intercept, and don't interpret the slope. You can be wrong about the slope, but not about the mean of $g$.
-- The choice of $g$ matters as much as the slope. Sums behave better than products.
-- A baseline is an expectation. Grade each attempt against what you expected on the task you were dealt.
-- If somebody hands you a slope, ask whether it's the foot of the perpendicular.
+</details>
 
-For more on control variates and other variance reduction methods, see
+So, if somebody hands you a slope, ask whether it's the foot of the perpendicular. For more on control variates and other variance reduction methods, see
 [chapter 8 of Art Owen's book](https://artowen.su.domains/mc/Ch-var-basic.pdf).
+
+## Appendix: a numerical trap
+
+$k_3$ works best when $p$ and $q$ are close, and that's exactly when it's hard to compute. If $\log r(x) = -10^{-4}$, then
+$r(x) - 1$ and $\log r(x)$ agree to about four digits, and we subtract one from the other. In single precision,
+
+```python
+import numpy as np
+x = np.float32(-1e-4)      # log r
+(np.exp(x) - 1) - x        # -1.7e-08   negative!
+np.expm1(x) - x            #  5.0e-09   correct
+```
+
+So much for never being negative. The culprit is `exp(x) - 1`: rounding $r(x)$ to single precision can be off
+by as much as $6 \times 10^{-8}$, which is bigger than the answer, about $\tfrac{1}{2} (\log r(x))^2 = 5 \times 10^{-9}$. In our language model with
+$\beta = 10^{-5}$, the obvious code overestimates the KL divergence by a factor of over 400. Using `expm1` fixes it.
+
+The subtraction that remains also cancels, but it's not a problem until much closer to zero, where a Taylor series takes over. The log-ratio itself needs care too, since it's the
+difference of two log-probabilities. It's better to compute it from the differences of the logits. [Amos (2026)](https://arxiv.org/abs/2611.18511) works
+this out for $k_3$ and several other estimators. The same kind of cancellation shows up in the gradient
+of the cross-entropy loss ([Barron et al., 2026](https://arxiv.org/abs/2610.31642)) and in PyTorch's KL
+divergence, which can come out negative ([Yang et al., 2026](https://arxiv.org/abs/2611.30835)).
+
+## Appendix: an exact KL divergence from three samples
+
+With [several control variates](#more-than-one-control-variate), we can sometimes delete *all* of the variance. If $X \sim p$ is a standard Gaussian, then $g_1(x) = x$ and $g_2(x) = x^2 - 1$
+also have $\E[g_1(X)] = \E[g_2(X)] = 0$. If $q$ is *any* other Gaussian, then $\log \frac{p(x)}{q(x)}$ is a
+quadratic in $x$, so $R^2 = 1$. **Regression gives the exact KL divergence from three
+distinct samples.** Of course, there's a formula in this case, but it shows how much a better
+control variate can matter.[ref]This works for any
+exponential family, because the log-ratio is linear in the sufficient statistics. The controls
+are the sufficient statistics minus their means under $p$.[/ref]
