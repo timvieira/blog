@@ -5,9 +5,10 @@ status: draft
 ai: true
 tags: machine-learning, statistics, rant
 
-$$
+<macros>
 \newcommand{\defeq}[0]{\overset{\scriptsize\text{def}}{=}}
-$$
+\newcommand{\Prob}{\operatorname{Pr}}
+</macros>
 
 The expectation maximization algorithm (EM;
 [Dempster et al., 1977](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)) is
@@ -33,6 +34,9 @@ is a known function that may throw information away.  Seeing that $Y_i = y_i$ te
 something about $X_i$ without pinning it down exactly: it's one of the $x$ for which
 $f(x) = y_i$.
 
+We want to fit a model, $p_\theta(x)$.  I'll write $\Prob_\theta[\cdot]$ for the probability of an event when each $X_i \sim p_\theta$, e.g.,
+$\Prob_\theta[X_i = x] = p_\theta(x)$.
+
 Consider the following examples:
 
 1. **Complete observations:** $f(x) = x$ throws nothing away.
@@ -57,15 +61,15 @@ with probability 2/3 (if he picks at random when he has a choice).  When you can
 ([Heitjan & Rubin, 1991](https://doi.org/10.1214/aos/1176348396)).[/ref]
 
 Each $f$ brings its own implementation details.  For example, to handle intervals we
-can use the cumulative distribution function, $F(\cdot; \theta)$, $p_\theta(a_i \le X_i \lt
-b_i) = F(b_i; \theta) - F(a_i; \theta)$.
+can use the cumulative distribution function, $F(\cdot; \theta)$, $\Prob_\theta[a_i \le X_i \lt
+b_i] = F(b_i; \theta) - F(a_i; \theta)$.
 The same difference, along with the inverse of $F$, lets us [sample from the interval](/blog/generating-truncated-random-variates/).
 
-The obvious thing to optimize is the **incomplete log-likelihood**[ref]When $Y_i$ is continuous, $p_\theta(Y_i = y_i)$ is a density.
+The obvious thing to optimize is the **incomplete log-likelihood**[ref]When $Y_i$ is continuous, read $\Prob_\theta[Y_i = y_i]$ as a density.
 With a time limit, it's a bit of both: a density for the runs that finished, and a probability for those that didn't.  If $X_i$
 is continuous, the sum may be an integral.[/ref]
 $$
-\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log p_\theta( Y_i = y_i ) = \sum_{i=1}^n
+\mathcal{L}(\theta) \defeq \sum_{i=1}^n \log \Prob_\theta[Y_i = y_i] = \sum_{i=1}^n
 \log \sum_{x \colon f(x) = y_i} p_\theta(x)
 $$
 
@@ -103,7 +107,7 @@ MCEM iteratively fills in (**imputes**) the missing data by sampling completions
 from the current model $\theta$.
 
 - **E-step:** Sample a completion for each $i$:
-  $\widehat{x}_i \sim p_{\theta}(\cdot \mid Y_i = y_i)$.
+  $\widehat{x}_i \sim \Prob_\theta[X_i = \cdot \mid Y_i = y_i]$.
   This gives us a "complete" dataset that agrees with everything we observed.
 
 - **M-step:** Compute the MLE of $\theta$ on the completed dataset
@@ -118,7 +122,7 @@ from the current model $\theta$.
     ([Delyon et al., 1999](https://doi.org/10.1214/aos/1018031103)), which is what the
     animations below do so that they settle down.[/ref]
 
-Note that sampling from $p_{\theta}(\cdot \mid Y_i = y_i)$ is not
+Note that sampling from $\Prob_\theta[X_i = \cdot \mid Y_i = y_i]$ is not
 necessarily easy&mdash;it requires sampling from the posterior under the current
 model, which is often the hard part of EM regardless of the variant.  The point
 of MCEM is not that it is easier to *implement*, but that it is easier to *think
@@ -236,8 +240,8 @@ parameters are $\theta = (\pi, \mu_{\text{red}}, \mu_{\text{blue}})$.
 We could take more than one sample per $i$ in the E-step.  If we took
 infinitely many samples, we would recover what traditional EM does.  In particular,
 traditional EM uses the complete distribution, $q_i$, when it is tractable to do
-so.  In other words, rather than sampling from $p_{\theta}(\cdot \mid
-Y_i = y_i)$, we use the distribution directly in the M-step to reduce the approximation error.
+so.  In other words, rather than sampling from $\Prob_\theta[X_i = \cdot \mid
+Y_i = y_i]$, we use the distribution directly in the M-step to reduce the approximation error.
 
 Using the full distribution introduces some ugly notation that hides the signal.
 It also requires extending the M-step to compute expectations over complete
@@ -245,7 +249,7 @@ datasets, rather than just fitting a single dataset:
 $$
 \theta \leftarrow \underset{\theta'}{\operatorname{argmax}} \sum_{i=1}^n \mathbb{E}_{X \sim q_i}\left[ \log p_{\theta'}(X) \right]
 $$
-where $q_i(x) \defeq p_\theta(x \mid Y_i = y_i)$.  This is just MLE with fractional counts.  In the mixture example, a point that is red with
+where $q_i(x) \defeq \Prob_\theta[X_i = x \mid Y_i = y_i]$.  This is just MLE with fractional counts.  In the mixture example, a point that is red with
 probability $0.7$ counts as $0.7$ of a red point and $0.3$ of a blue one.  Leveraging the distribution
 is generally an efficiency win (no sampling error, no need for many samples), so
 it is worth doing when tractable.  But the conceptual content is the same: EM is
@@ -272,7 +276,7 @@ correct: $Y_i = f_i(X_i)$ is $1$ if it is, and $0$ if it isn't.  There may be mo
 We want correct answers, so we fit the model as if we had observed $Y_i = 1$ for every question.  (Everything is conditioned on the question, which I'll leave implicit.)
 
 - **E-step:** <span data-star="e">Sample rationales, and keep those that reach a correct answer</span>.  This is
-  rejection sampling from $p_\theta(\cdot \mid Y_i = 1)$.
+  rejection sampling from $\Prob_\theta[X_i = \cdot \mid Y_i = 1]$.
 
 - **M-step:** <span data-star="m">Fine-tune on the ones we kept</span>.  This is MLE on the completed data, and we
   don't solve it optimally.
@@ -282,7 +286,7 @@ We want correct answers, so we fit the model as if we had observed $Y_i = 1$ for
 This is also reinforcement learning with a reward of $1$ for a correct answer and $0$
 otherwise:
 $$
-\nabla_\theta \log p_\theta(Y_i = 1) = \frac{\mathbb{E}_{X \sim p_\theta}\left[ f_i(X) \, \nabla_\theta \log p_\theta(X) \right]}{p_\theta(Y_i = 1)}
+\nabla_\theta \log \Prob_\theta[Y_i = 1] = \frac{\mathbb{E}_{X \sim p_\theta}\left[ f_i(X) \, \nabla_\theta \log p_\theta(X) \right]}{\Prob_\theta[Y_i = 1]}
 $$
 The numerator is the policy gradient, and the denominator is the probability of answering
 correctly.  So EM maximizes the *log* of the success probability, which puts more weight on
