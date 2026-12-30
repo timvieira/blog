@@ -718,33 +718,36 @@ Suppose we're training a language model on tasks whose answers we can check. The
 are easy, some are hard, and a few are impossible, because the question is broken or the answer key is
 wrong. Each round has two random variables:
 
-- the task, $I$, which is drawn from the pool of tasks;
-- the model's attempt, $Y$, which is drawn from $p_\theta(\cdot \mid I)$.
+- the prompt, $X$, which states a task drawn from the pool;
+- the model's attempt, $Y$, which is drawn from $p_\theta(\cdot \mid X)$.
 
-The reward is a function of both: $r(i, y)$ is $1$ if $y$ is a right answer to task $i$, and $0$ if it's wrong.
-(It has nothing to do with the ratio from before.) Two averages matter. The *pass rate* of task $i$ is the probability that the current model
+The reward is a function of both: $r(x, y)$ is $1$ if $y$ is a right answer to $x$, and $0$ if it's wrong.
+(It has nothing to do with the ratio from before.) Two averages matter. The *pass rate* of $x$ is the probability that the current model
 solves it, and $\mu$ is the overall pass rate:
 
 $$
 \begin{aligned}
-v(i) &\defeq \E[r(I, Y) \mid I = i] \\
-\mu &\defeq \E[r(I, Y)] = \E[v(I)]
+v(x) &\defeq \E[r(X, Y) \mid X = x] \\
+\mu &\defeq \E[r(X, Y)] = \E[v(X)]
 \end{aligned}
 $$
 
 How far the reward lands from average splits into two kinds of luck:
 
 $$
-r(I, Y) - \mu = \underbrace{v(I) - \mu}_{\text{luck of the draw}} + \underbrace{r(I, Y) - v(I)}_{\text{luck of the attempt}}
+\begin{aligned}
+r(X, Y) - \mu &= \underbrace{v(X) - \mu}_{\text{luck of the draw}} \\
+&+ \underbrace{r(X, Y) - v(X)}_{\text{luck of the attempt}}
+\end{aligned}
 $$
 
-The first depends only on $I$: were you dealt an easy task or a hard one? The second is how you did *with the task you were dealt*.
+The first depends only on $X$: were you dealt an easy task or a hard one? The second is how you did *with the task you were dealt*.
 They're uncorrelated, so their variances add up (this is the law of total variance):
 
 $$
 \begin{aligned}
-\Var[r(I, Y)] &= \underbrace{\Var[v(I)]}_{\text{draw}} \\
-&+ \underbrace{\E[v(I) \, (1 - v(I))]}_{\text{attempt}}
+\Var[r(X, Y)] &= \underbrace{\Var[v(X)]}_{\text{draw}} \\
+&+ \underbrace{\E[v(X) \, (1 - v(X))]}_{\text{attempt}}
 \end{aligned}
 $$
 
@@ -757,7 +760,7 @@ The policy gradient samples a task, samples an attempt, and nudges the model tow
 well:
 
 $$
-r(I, Y) \; \nabla \log p_\theta(Y \mid I)
+r(X, Y) \; \nabla \log p_\theta(Y \mid X)
 $$
 
 The model learns from comparing its attempts: this one worked, and that one didn't. So the luck of the
@@ -769,34 +772,37 @@ So take it out. For every task,
 
 $$
 \begin{aligned}
-&\E[\nabla \log p_\theta(Y \mid I) \mid I = i] \\
-&= \sum_y p_\theta(y \mid i) \, \frac{\nabla p_\theta(y \mid i)}{p_\theta(y \mid i)} \\
-&= \nabla \sum_y p_\theta(y \mid i) = \nabla 1 = 0
+&\E[\nabla \log p_\theta(Y \mid X) \mid X = x] \\
+&= \sum_y p_\theta(y \mid x) \, \frac{\nabla p_\theta(y \mid x)}{p_\theta(y \mid x)} \\
+&= \nabla \sum_y p_\theta(y \mid x) = \nabla 1 = 0
 \end{aligned}
 $$
 
-so the score is a control variate, and *each task can have its own slope*, $b(i)$:
+so the score is a control variate, and *each task can have its own slope*, $b(x)$:
 
 $$
-\big( r(I, Y) - b(I) \big) \; \nabla \log p_\theta(Y \mid I)
+\big( r(X, Y) - b(X) \big) \; \nabla \log p_\theta(Y \mid X)
 $$
 
-With $b(i) = v(i)$, we grade the attempt against what we expected on *this* task. With one constant, $b(i) = \mu$, for every task, we grade it
-against what we expected on a *typical* task, and the luck of the draw stays in. The geometry tells us what that costs. If $b^*(i)$ is the best slope for task $i$, using $b(i)$ instead adds
+With $b(x) = v(x)$, we grade the attempt against what we expected on *this* task. With one constant, $b(x) = \mu$, for every task, we grade it
+against what we expected on a *typical* task, and the luck of the draw stays in. The geometry tells us what that costs. If $b^*(x)$ is the best slope for task $x$, using $b(x)$ instead adds
 
 $$
-\big( b(i) - b^*(i) \big)^2 \, \E\!\left[ \left\| \nabla \log p_\theta(Y \mid I) \right\|^2 \middle| I = i \right]
+\begin{aligned}
+&\big( b(x) - b^*(x) \big)^2 \\
+&\quad \cdot \E\!\left[ \left\| \nabla \log p_\theta(Y \mid X) \right\|^2 \middle| X = x \right]
+\end{aligned}
 $$
 
-to the variance given $I = i$.[ref]This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
-$b^*(i) = \frac{\E\left[ r(I, Y) \, \| \nabla \log p_\theta(Y \mid I) \|^2 \mid I = i \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid I) \|^2 \mid I = i \right]}$, a weighted average of the reward. It's usually close to $v(i)$, but not equal to it.[/ref]
+to the variance given $X = x$.[ref]This is the wrong-slope penalty from before, summed over the coordinates of the gradient. The best slope is
+$b^*(x) = \frac{\E\left[ r(X, Y) \, \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}{\E\left[ \| \nabla \log p_\theta(Y \mid X) \|^2 \mid X = x \right]}$, a weighted average of the reward. It's usually close to $v(x)$, but not equal to it.[/ref]
 
 <div id="cv-rl"></div>
 <script defer src="/blog/js/control-variates-rl.js"></script>
 
 In the figure, there are four kinds of tasks, and critters for the model's attempts. Each task has 16 possible answers, 4 of which are right, except for the
 impossible one, which has no right answers. The red bars show how noisy each task makes the gradient (the
-exact variance given $I = i$, summed over the coordinates), and they're wider for tasks that are more common.
+exact variance given $X = x$, summed over the coordinates), and they're wider for tasks that are more common.
 
 Slide the mix to make the tasks easier or harder. If the tasks were all alike, one baseline would do. It's the *mix* that breaks it: the more
 the pass rates differ, the more luck there is in the draw. Here are the numbers when all four kinds are
@@ -829,26 +835,26 @@ model has mastered. **What's left is the tasks in between, where the outcome is 
 
 ### Where do the expectations come from?
 
-**From other attempts.** Draw one task, $I$, and make $M$ attempts at it, $Y^{(1)}, \ldots, Y^{(M)} \simiid p_\theta(\cdot \mid I)$. Grade each attempt against the average of the others:
+**From other attempts.** Draw one task, $X$, and make $M$ attempts at it, $Y^{(1)}, \ldots, Y^{(M)} \simiid p_\theta(\cdot \mid X)$. Grade each attempt against the average of the others:
 
 $$
-B^{(m)} \defeq \frac{1}{M-1} \sum_{m' \neq m} r(I, Y^{(m')})
+B^{(m)} \defeq \frac{1}{M-1} \sum_{m' \neq m} r(X, Y^{(m')})
 $$
 
-Given the task, $B^{(m)}$ is an unbiased estimate of $v(I)$, and it's independent of $Y^{(m)}$, the attempt being graded, so the gradient stays unbiased. This leave-one-out
+Given the task, $B^{(m)}$ is an unbiased estimate of $v(X)$, and it's independent of $Y^{(m)}$, the attempt being graded, so the gradient stays unbiased. This leave-one-out
 baseline is used by RLOO ([Ahmadian et al., 2024](https://arxiv.org/abs/2402.14740)), and GRPO
 ([Shao et al., 2024](https://arxiv.org/abs/2402.03300)) uses a close relative.[ref]GRPO subtracts the average of all $M$ rewards, including the one being
 graded, which just shrinks the update by a factor of $1 - \frac{1}{M}$. It also divides by the
 standard deviation of the rewards, which isn't a control variate: it changes how much each task counts.[/ref] In our example, with skill 0 and $M = 4$, the average noise is $0.11$, compared to $0.08$ if we knew
-$v(I)$ and $0.20$ with a shared baseline.
+$v(X)$ and $0.20$ with a shared baseline.
 
-**From the difficulty of the task.** With only a few attempts, the average of the others is itself a matter of luck. But other tasks can help. Suppose each task has a difficulty score, $d(i)$, such as
-how often some other model solves it. Regress $r(I, Y)$ on $d(I)$, across all of the tasks, and use the prediction as the baseline.
+**From the difficulty of the task.** With only a few attempts, the average of the others is itself a matter of luck. But other tasks can help. Suppose each task has a difficulty score, $d(x)$, such as
+how often some other model solves it. Regress $r(X, Y)$ on $d(X)$, across all of the tasks, and use the prediction as the baseline.
 It's regression again, and you can blend the two. [Zeng et al. (2025)](https://arxiv.org/abs/2511.03710) do this in a simple form: they shrink each
 task's average toward the average of the other tasks.
 
-These are two notions of difficulty. The first, $v(i)$, is *relative*: how hard is this task for this
-model, right now? It changes as the model learns. The second, $d(i)$, is closer to *absolute*: how hard is this task, period?
+These are two notions of difficulty. The first, $v(x)$, is *relative*: how hard is this task for this
+model, right now? It changes as the model learns. The second, $d(x)$, is closer to *absolute*: how hard is this task, period?
 Only the second one can tell apart a task that's impossible from one that the model can't solve *yet*. They look the same to the
 model, because it fails every time.
 
@@ -856,7 +862,7 @@ model, because it fails every time.
 Group the tasks by how often you expect the model to pass, and grade each attempt against the average reward of the *other* tasks in its group. This is in between one
 baseline for all and one per task, and it works even if you only make one attempt at each task.
 
-**From the model itself.** Use the probe from before, $b(i) = h(\phi(i))$. This is a value function, but it's a tiny one, because the language model does most of the work.
+**From the model itself.** Use the probe from before, $b(x) = h(\phi(x))$. This is a value function, but it's a tiny one, because the language model does most of the work.
 You can also let it watch the attempt unfold: when grading token $t$, the baseline can depend on everything before token $t$, but nothing after. If it peeks, then it's no longer independent
 of the choice that it's grading. [POISE](https://arxiv.org/abs/2605.07579) peeks at whole attempts, and has a neat way out: it makes two attempts at each task, and uses the
 features of one to grade the other.
@@ -864,12 +870,12 @@ features of one to grade the other.
 ### Did the model get better, or did the tasks get easier?
 
 Luck of the draw also muddies the training curve. The pass rate on a batch goes up when the model improves, but
-also when the batch happens to be easy. In our example, at skill 0, the draw accounts for 61% of $\Var[r(I, Y)]$,
+also when the batch happens to be easy. In our example, at skill 0, the draw accounts for 61% of $\Var[r(X, Y)]$,
 and the attempt for 39%.
 
-This time, we want to estimate $\mu$ itself, so the score function won't help. But absolute difficulty will. We know $\E[d(I)]$, the average difficulty over the
+This time, we want to estimate $\mu$ itself, so the score function won't help. But absolute difficulty will. We know $\E[d(X)]$, the average difficulty over the
 whole pool of tasks, so we can *see* whether this batch was easy, and by how much. That's the control variate from the top of this post: use
-$g(I) \defeq d(I) - \E[d(I)]$, regress the rewards on it, and report the intercept. If $d(I)$ predicted $v(I)$ perfectly, we'd get the same accuracy with
+$g(X) \defeq d(X) - \E[d(X)]$, regress the rewards on it, and report the intercept. If $d(X)$ predicted $v(X)$ perfectly, we'd get the same accuracy with
 39% as many samples.[ref]Realistic scores aren't perfect. I simulated a pool of 4,000 tasks, a quarter of them impossible, where the
 score was the pass rate of a different model that finds different tasks difficult. With batches of 64 tasks, regression cut the variance
 by a factor of 2.2.[/ref] What remains is the luck of the attempt, which no difficulty score can explain.
@@ -886,10 +892,10 @@ That's not such bad luck: one sample in six has 3 easy tasks or fewer. Here's wh
 | Average reward $- \; 0.6 \, \bar{g}$ | 0.60 | 0.50 |
 
 By the average reward, B wins. It's Simpson's paradox again, but this time it's caused by luck. The control variate,
-$g(i) \defeq \boldsymbol{1}[i \text{ is easy}] - \frac{1}{2}$, sees the luck, and the best slope, for both models, is the gap between easy and hard, $0.6$.
+$g(x) \defeq \boldsymbol{1}[x \text{ is easy}] - \frac{1}{2}$, sees the luck, and the best slope, for both models, is the gap between easy and hard, $0.6$.
 The corrected scores are the true pass rates.
 
-This works because the imbalance was an accident. If someone *always* gives A the harder tasks, then $\E[g(I)]$ isn't zero for A, and
+This works because the imbalance was an accident. If someone *always* gives A the harder tasks, then $\E[g(X)]$ isn't zero for A, and
 we're back to being wrong about the mean. You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
 two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
 just removing noise.
