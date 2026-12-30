@@ -59,6 +59,7 @@ handle intervals we
 can use the cumulative distribution function, $F(\cdot; \theta)$, $p(a_i \le X <
 b_i) = F(b_i; \theta) - F(a_i; \theta)$.[ref]To support $a_i = b_i$,
 you swap in the pdf via a piecewise function when $a_i = b_i$ happens to be observed.[/ref]
+The same difference, along with the inverse of $F$, lets us [sample from the interval](/blog/generating-truncated-random-variates/).
 
 
 The obvious thing to optimize is the **incomplete log-likelihood**
@@ -169,8 +170,7 @@ The exponential has one parameter, its average $\mu$, so its spread is always ti
 $\theta = (\mu, s)$, where $s$ is the standard deviation of $\log X_i$.  It can change its shape as well as
 its average, so the finished runs get to say something about how long the tail is.
 
-The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$
-([here's how to sample from a truncated distribution](/blog/generating-truncated-random-variates/)).  The
+The algorithm hardly changes.  The E-step samples from the new model's tail beyond $c$.  The
 M-step fits a Gaussian to the logs of the finishing times, with mean $m$ and standard deviation $s$, which makes the
 average $\mu = e^{m + s^2/2}$.  There's no formula for where it ends
 up this time, so we really do need to iterate.
