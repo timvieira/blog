@@ -19,7 +19,8 @@ functions, so $f(X)$ and $g(X)$ are random variables.
 Draw some samples of $X$. The average of $g$ on them won't be exactly zero. *That's error
 you can see*: you know what the answer should have been, so you know how unlucky your
 sample was about $g$. If $f(X)$ tends to be high when $g(X)$ is high, then the same bad
-luck probably pushed your estimate of $\mu$ too high, too. So push it back down.
+luck probably pushed your estimate of $\mu$ too high, too. So push it back down. If $f(X)$ tends to be *low* when $g(X)$ is high,
+push it up instead. That works just as well.
 
 That's a **control variate**. The only question is how far to push, and the answer
 is linear regression.
@@ -122,7 +123,9 @@ $$
 $$
 
 A correlation of $0.9$ is worth about $5\times$ as many samples; $0.99$ is worth
-about $50\times$. The sign of $\rho$ doesn't matter.
+about $50\times$. The sign of $\rho$ doesn't matter: if the correlation
+is negative, so is the best slope, and the picture is a mirror image. (Try it in the figure.) All that matters is that $g(X)$ tells you
+*something* about $f(X)$. The only useless control variate is an uncorrelated one.
 
 **The cost of the wrong slope.** If we use $\lambda$ instead of $\lambda^*$, we're
 off to the side of the foot by $|\lambda - \lambda^*| \, \sigma_g$. By the
@@ -187,7 +190,8 @@ $$
 k_3(X) \defeq \underbrace{-\log r(X)}_{f(X)} + \underbrace{r(X) - 1}_{g(X)}
 $$
 
-In our notation, $k_3(X)$ is $f(X) - \lambda \, g(X)$ with the slope fixed at $\lambda = -1$. You know
+In our notation, $k_3(X)$ is $f(X) - \lambda \, g(X)$ with the slope fixed at $\lambda = -1$. It's
+negative because $f(X)$ and $g(X)$ are negatively correlated: when the ratio goes up, $-\log r(X)$ goes down. You know
 what to ask: is $-1$ a good slope?
 
 ### A tiny language model

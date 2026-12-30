@@ -15,15 +15,15 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .cv-say{margin:8px 0 0;font-size:16px;min-height:3.2em}#cv-figure button{margin-top:12px}` }));
 root.innerHTML = `<div class="cv-two"><canvas class="cv-dots" role="img" aria-label="A scatter plot of samples of g and f, with a line through their average. Each sample slides along the slope of the line to where g is zero. The landing spots are least spread out at the regression slope."></canvas><canvas class="cv-tri" role="img" aria-label="A critter stands on a horizontal line of estimators, tied to the origin by a leash. The leash is shortest where it meets the line at a right angle."></canvas></div>
 <label class="cv-row"><span>samples <i>n</i></span><input type="range" data-k="n" min="0" max="1" step="0.005" value="0.15"><output></output></label>
-<label class="cv-row"><span>slope <i>λ</i></span><input type="range" data-k="l" min="-0.5" max="2" step="0.01" value="0"><output></output></label>
-<label class="cv-row"><span>correlation <i>ρ</i></span><input type="range" data-k="r" min="0.1" max="0.95" step="0.01" value="0.8"><output></output></label>
+<label class="cv-row"><span>slope <i>λ</i></span><input type="range" data-k="l" min="-2" max="2" step="0.01" value="0"><output></output></label>
+<label class="cv-row"><span>correlation <i>ρ</i></span><input type="range" data-k="r" min="-0.95" max="0.95" step="0.01" value="0.8"><output></output></label>
 <p class="cv-say" aria-live="polite"></p><button type="button" data-do="new">New sample</button> <button type="button" data-do="fit">Fit the line</button>`;
 const dots = root.querySelector('.cv-dots'), cv = root.querySelector('.cv-tri'), C = cv.getContext('2d'), D = dots.getContext('2d'), inp = k => root.querySelector(`[data-k=${k}]`), say = root.querySelector('.cv-say');
 const R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', P = '#f6eedb';
 let c = C, w = 0, h = 0, dw = 0, dh = 0;
 let lam = 0, tried = false;   // tried: the reader has set the slope by hand
 const val = () => { const l = lam, r = +inp('r').value, s = Math.sqrt(1 - r * r); return { l, r, s, v: s * s + (l - r) ** 2 }; };
-const U = () => Math.min((w - 50) / 2.95, (h - 100) / 1), OX = () => w / 2 + .525 * U(), OY = () => h - 36, X = x => OX() + x * U(), YY = y => OY() - y * U();
+const U = () => Math.min((w - 50) / 2.4, (h - 100) / 1), OX = () => w / 2, OY = () => h - 36, X = x => OX() + x * U(), YY = y => OY() - y * U();
 function line(a, b, x, y, col, lw, dash) { c.beginPath(); c.setLineDash(dash || []); c.moveTo(a, b); c.lineTo(x, y); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); c.setLineDash([]); }
 function arrow(a, b, x, y, col) { line(a, b, x, y, col, 4); const t = Math.atan2(y - b, x - a); c.beginPath(); c.moveTo(x, y); [2.65, -2.65].forEach(d => c.lineTo(x + 14 * Math.cos(t + d), y + 14 * Math.sin(t + d))); c.closePath(); c.fillStyle = col; c.fill(); }
 function text(s, x, y, col, al) { c.font = 'italic 17px Georgia, serif'; c.textAlign = al || 'center'; c.lineWidth = 5; c.strokeStyle = P; c.strokeText(s, x, y); c.fillStyle = col || K; c.fillText(s, x, y); }
@@ -59,18 +59,18 @@ function paint() {
   line(X(0), OY(), X(0), y, K, 1.5, [4, 5]);            // the perpendicular
   { const q = 11; c.beginPath(); c.moveTo(X(0) + q, y); c.lineTo(X(0) + q, y + q); c.lineTo(X(0), y + q); c.lineWidth = home ? 3 : 1.5; c.strokeStyle = home ? R : K; c.stroke(); }
   arrow(X(0), OY(), X(1), OY(), B); text('g(X)', X(1) + 4, OY() + 24, B, 'right');
-  arrow(X(0), OY(), X(r), y, K); text('f(X) − μ', X(r / 2) + 10, YY(s / 2) + 14, K, 'left');
+  arrow(X(0), OY(), X(r), y, K); text('f(X) − μ', X(r / 2) + (r < 0 ? -10 : 10), YY(s / 2) + 14, K, r < 0 ? 'right' : 'left');
   line(X(0), OY(), px, y, R, 5);                        // the leash
   c.beginPath(); c.arc(X(0), OY(), 6, 0, 7); c.fillStyle = K; c.fill();
-  [[r, '0'], [0, 'λ*'], [-r, '2λ*']].forEach(([x, t]) => { line(X(x), y - 6, X(x), y + 6, K, 2); if (X(x) > 12) text(t, X(x), y - 46); });
+  (Math.abs(r) < .15 ? [[r, '0']] : [[r, '0'], [0, 'λ*'], [-r, '2λ*']]).forEach(([x, t]) => { line(X(x), y - 6, X(x), y + 6, K, 2); if (X(x) > 12) text(t, X(x), y - 46); });
   critter(px, y, home, Math.sign(-(r - l)) * .6, .8);
-  const f = (z, d = 2) => z.toFixed(d).replace('-', '−'); inp('l').nextSibling.textContent = f(l); inp('r').nextSibling.textContent = f(r);
+  const f = (z, d = 2) => (Math.abs(z) < .005 ? 0 : z).toFixed(d).replace('-', '−'); inp('l').nextSibling.textContent = f(l); inp('r').nextSibling.textContent = f(r);
   inp('n').nextSibling.textContent = S.n; root.querySelector('[data-do=fit]').disabled = !tried;
   const pc = z => Math.round(z * 100) + '%'; say.textContent = (tried ? `Your slope is ${f(l)}. The fit is ${f(S.slope)}, and the best is ${f(r)}. ` : `The fitted slope is ${f(l)}, and the best is ${f(r)}. `)
     + `Variance: ${pc(v)} of plain Monte Carlo’s` + (v > 1.005 ? ', so it’s worse than ignoring g!' : Math.abs(v - 1) <= .005 ? ', no better than ignoring g.' : pc(v) === pc(s * s) ? ', as good as it gets.' : `. The best slope gets ${pc(s * s)}.`);
 }
 root.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { tried = i.dataset.k === 'l'; if (tried) lam = +i.value; paint(); }));
-let held = false; const drag = e => { if (!held) return; const { r } = val(); let l = r - (e.clientX - cv.getBoundingClientRect().left - OX()) / U(); lam = Math.max(-.5, Math.min(2, l)); tried = true; paint(); };
+let held = false; const drag = e => { if (!held) return; const { r } = val(); let l = r - (e.clientX - cv.getBoundingClientRect().left - OX()) / U(); lam = Math.max(-2, Math.min(2, l)); tried = true; paint(); };
 cv.addEventListener('pointerdown', e => { held = true; cv.setPointerCapture(e.pointerId); drag(e); }); cv.addEventListener('pointermove', drag); ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { held = false; }));
 root.querySelector('[data-do=new]').onclick = () => { sample(Math.random() * 1e9 | 0); tried = false; paint(); };
 root.querySelector('[data-do=fit]').onclick = () => { tried = false; paint(); };
