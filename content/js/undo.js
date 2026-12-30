@@ -7,18 +7,22 @@ const CSS = `
 .undo-stage{position:relative;height:290px}
 [data-idea="3"] .undo-stage{height:345px}.undo-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .undo-n{position:absolute;left:0;top:0;display:flex;gap:16px;font-size:15px;line-height:1.2;pointer-events:none}.undo-n b{font:900 16px/1.2 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
-.undo-bar{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 14px}.undo-bar>div{display:flex}
-.undo-fig button{font:inherit;font-size:15px;line-height:1.2;color:var(--ink,#14110f);background:#fffdf6;border:1.5px solid var(--ink,#14110f);border-radius:0;cursor:pointer;margin:0}
-.undo-bar button{min-height:44px;min-width:44px;padding:8px 10px}.undo-bar button+button{margin-left:-1.5px!important}
-.undo-fig button:hover{background:#e2d6b8}.undo-fig button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}.undo-fig button:disabled{color:#a3967a;background:none;cursor:default}
-.undo-fig button:focus-visible{outline:3px solid #0d4f9e;outline-offset:2px;position:relative;z-index:1}
-.undo-bar [data-do=play]{min-width:68px}.undo-k output{display:grid;place-items:center;min-width:66px;border:solid var(--ink,#14110f);border-width:1.5px 0;font-size:15px;background:#fffdf6}.undo-k button+output+button{margin:0!important}
+.undo-bar{display:flex;align-items:center;gap:0 12px;height:34px;margin-top:2px;font-size:14px;line-height:1}
+.undo-fig button{position:relative;display:grid;place-items:center;height:24px;min-width:24px;margin:0;padding:0 5px;font:500 14px/1 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink,#14110f);background:none;border:0;border-radius:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.undo-fig button::before{content:'';position:absolute;inset:-9px -3px}.undo-fig button:hover{background:#e2d6b8}.undo-fig button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}.undo-fig button:disabled{color:#b5a88a;background:none;cursor:default}
+.undo-fig :is(button,input):focus-visible{outline:3px solid #0d4f9e;outline-offset:2px}
+.undo-fig svg{display:block;width:16px;height:16px;fill:currentColor}.undo-play,.undo-set{display:flex;align-items:center;gap:2px;flex:none}.undo-play{margin-left:-4px;gap:6px}.undo-set>span{margin-right:4px}.undo-set output{min-width:1.3em;text-align:center;font:500 14px/1 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
+.undo-bar input{flex:1;min-width:40px;width:0;height:34px;margin:0;padding:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.undo-bar input::-webkit-slider-runnable-track{height:3px;background:linear-gradient(#d4261c,#d4261c) 0/var(--p,0%) 100% no-repeat #d9cba6}.undo-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border:0;border-radius:50%;background:#d4261c}
+.undo-bar input::-moz-range-track{height:3px;background:#d9cba6}.undo-bar input::-moz-range-progress{height:3px;background:#d4261c}.undo-bar input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#d4261c}
+@media(max-width:735px){.undo-bar{gap:0 9px}}
 #undo-summary table{width:100%;border-collapse:collapse;margin:0;font-size:16px;line-height:1.3}#undo-summary :is(th,td){padding:5px 10px 5px 0;text-align:left;font-weight:400;border:0;background:none;vertical-align:baseline}#undo-summary thead th{border-bottom:1.5px solid var(--ink,#14110f)}
 #undo-summary b{display:inline-block;min-width:4.2em;font:900 17px/1.2 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
 @media(max-width:735px){.undo-stage{height:250px}[data-idea="3"] .undo-stage{height:325px}#undo-summary table{display:table;font-size:15px}#undo-summary b{display:block}#undo-summary :is(th,td){padding-right:6px}}
 `;
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
-const NS = l => `<div role="group" aria-label="Length of the sequence">${l.map(n => `<button type="button" data-n="${n}">$n = ${n}$</button>`).join('')}</div>`;
+const NS = l => `<div class="undo-set" role="group" aria-label="Length of the sequence"><span>$n$</span>${l.map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>`;
+const icon = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`, PLAY = icon('M3 1.5v13l11-6.500z'), PAUSE = icon('M3 2h3.600v12H3zM9.400 2H13v12H9.400z'), AGAIN = icon('M8 2.500V0L3.600 3.600 8 7.200V4.600a4.300 4.300 0 1 1-4.300 4.300H1.600A6.400 6.400 0 1 0 8 2.500z'), STEP = icon('M2 2v12l8.500-6zM11.500 2H14v12h-2.500z');
 const typeset = e => { let n = 0; const t = setInterval(() => { if (window.MathJax && MathJax.typesetPromise && document.querySelector('p mjx-container')) { clearInterval(t); MathJax.typesetPromise([e]); } else if (++n > 200) clearInterval(t); }, 100); };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -49,7 +53,7 @@ figures.forEach(root => {
 const idea = root.dataset.idea, parts = idea === '1' || idea === '2';
 root.innerHTML = `
 <div class="undo-stage"><canvas role="img" aria-label="Critters on a row of tiles. They hop to the right, some stay behind as copies, and the tiles are read off from right to left. Below, a diagram with time running down shows where every critter waited and hopped."></canvas><div class="undo-n"><span><b data-v="hops">0</b> hops</span><span><b data-v="now">1</b> in memory, <b data-v="most">1</b> at most</span></div></div>
-<div class="undo-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button></div>${idea === 'all' ? '' : NS([16, 64])}${parts ? '<div class="undo-k" role="group" aria-label="Number of checkpoints"><button type="button" data-do="less" aria-label="Fewer checkpoints">−</button><output></output><button type="button" data-do="more" aria-label="More checkpoints">+</button></div>' : ''}</div>`;
+<div class="undo-bar"><div class="undo-play"><button type="button" data-do="play"></button><button type="button" data-do="step" aria-label="One step" title="One step">${STEP}</button></div><input type="range" min="0" step="1" aria-label="Position in the animation">${idea === 'all' ? '' : NS([16, 64])}${parts ? '<div class="undo-set" role="group" aria-label="Number of checkpoints"><span>$k$</span><button type="button" data-do="less" aria-label="Fewer checkpoints">−</button><output></output><button type="button" data-do="more" aria-label="More checkpoints">+</button></div>' : ''}</div>`;
 typeset(root); const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
 // ---------- playing ----------
@@ -59,10 +63,13 @@ function load() {
   run = simulate(idea, n, k); at = calm ? run.ops.length : 0; u = 0; stepping = false;
   const N = run.ops.length, floor = Math.min(.3, Math.max(.004, (LONG - 3) / N)); wait = run.ops.map((o, i) => floor + (.34 - floor) * Math.exp(-i / 9));   // slow at first, then as fast as it takes
   root.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
-  if (parts) { $('output').innerHTML = `<span><em style="font-style:italic">k</em> = ${k}</span>`; btn('less').disabled = k <= 1; btn('more').disabled = k >= n; }
+  if (parts) { $('output').textContent = k; btn('less').disabled = k <= 1; btn('more').disabled = k >= n; }
   name(); paint();
 }
-function name() { btn('play').textContent = playing ? 'Pause' : over() ? 'Again' : 'Play'; btn('step').disabled = over(); }
+let shown = ''; const bar = $('input');
+function name() { const [l, i] = playing ? ['Pause', PAUSE] : over() ? ['Play again', AGAIN] : ['Play', PLAY], b = btn('play'); if (shown !== l) { shown = l; b.innerHTML = i; b.title = l; b.setAttribute('aria-label', l); } btn('step').disabled = over(); }
+function progress() { const N = run.ops.length; if (+bar.max !== N) bar.max = N; if (document.activeElement !== bar || playing) bar.value = at; bar.style.setProperty('--p', 100 * Math.min(1, (at + u) / N) + '%'); }
+bar.oninput = () => { playing = stepping = resume = false; at = +bar.value; u = 0; name(); paint(); };
 const wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; let dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (stepping) { u += dt / .4; if (u >= 1) { at++; u = 0; stepping = false; name(); } }
@@ -88,7 +95,7 @@ function critter(x, y, s, o) {   // x, y: between the feet
 function show(q, v) { const e = $(`[data-v=${q}]`), t = v.toLocaleString('en-US'); if (e.textContent !== t) e.textContent = t; }
 function paint() {
   if (!w) return; c.clearRect(0, 0, w, h);
-  const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = Math.round(27 + Math.min((w - 4) / 16 * .78, 27) * 2.05), box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
+  progress(); const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = Math.round(27 + Math.min((w - 4) / 16 * .78, 27) * 2.05), box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
   show('hops', o ? o.time : run.time); show('now', o ? o.held.length : 0); show('most', o ? o.most : run.most);
   // the tiles; those read off are yellow
   let read = n; if (o) { read = 0; for (let i = 0; i < at; i++) if (!run.ops[i].hop) read++; }
@@ -117,7 +124,7 @@ UndoFigure.figs[idea] = (n1, k1, f) => { n = n1; k = k1; load(); play(false); re
 
 // ---------- the table at the end: the same counts, for longer sequences too ----------
 const sum = document.getElementById('undo-summary');
-if (sum) { sum.classList.add('undo-fig'); sum.insertAdjacentHTML('afterbegin', `<div class="undo-bar" style="margin:0 0 8px">${NS([16, 64, 1024])}</div>`);
+if (sum) { sum.classList.add('undo-fig'); sum.insertAdjacentHTML('afterbegin', `<div class="undo-bar" style="margin:0">${NS([16, 64, 1024])}</div>`);
   const count = (id, n, k) => { const ops = plan(id, n, k); let hops = 0, now = 1, most = 1; ops.forEach(o => { if (o.hop) { hops++; if (o.stay) most = Math.max(most, ++now); } else now--; }); return [hops, most]; };
   const fill = n => { sum.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); sum.querySelectorAll('tr[data-i]').forEach(e => { count(e.dataset.i, n, Math.sqrt(n)).forEach((v, i) => { e.querySelectorAll('b')[i].textContent = v.toLocaleString('en-US'); }); }); };
   sum.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => fill(+b.dataset.n); }); fill(64); typeset(sum.querySelector('.undo-bar')); }
