@@ -94,7 +94,7 @@ $$
 \frac{r(x, y)}{\mu} = \underbrace{\frac{v(x)}{\mu}}_{\text{draw}} \cdot \underbrace{\frac{r(x, y)}{v(x)}}_{\text{attempt}}
 $$
 
-So luck can add up, as in the last section, or multiply, as it does here. [They're two views of the same thing](/blog/conditioning-is-covariance/).
+So luck can add up, as in the last section, or multiply, as it does here. [They're two views of the same thing](/blog/imitate-your-successes-or-maximize-your-reward/#appendix-luck-both-ways).
 
 Of course, we usually don't know $v(x)$. We'll come back to [how to estimate it](#how-to-see-more-of-your-luck).
 
