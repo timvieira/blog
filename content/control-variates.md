@@ -622,13 +622,12 @@ $$
 
 The best slope is then zero: the control variate is useless, and regression would tell us to ignore it.
 
-This isn't just a toy problem. In our paper, we measured the KL divergence between GPT-2 before
-and after tuning it to write positive reviews. The standard deviation of $k_3$ was over ten times that of plain Monte Carlo, and
-the estimated best slope did about the same as plain Monte Carlo. With a pair of 7B models, $k_3$ failed
-differently: its standard deviation was the same as plain Monte Carlo's, but its estimate was too low.[ref]One way
+This isn't just a toy problem. [In our paper](https://arxiv.org/abs/2504.10637), we tried $k_3$ on real language models, and it failed in two different ways. On a pair of 7B models, its standard deviation
+was the same as plain Monte Carlo's, but its estimate was too low.[ref]One way
 that this can happen: if none of your samples have a large ratio, then their average,
 $\bar{r} \defeq \frac{1}{M} \sum_m r(X^{(m)})$, is close to zero, and $k_3$ comes out too low by about one. In that experiment, we used half
-precision, which may also have played a role. It's worth checking that $\bar{r}$ is close to one before you trust $k_3$.[/ref]
+precision, which may also have played a role. It's worth checking that $\bar{r}$ is close to one before you trust $k_3$.[/ref] On a small model, before and after tuning it to write positive reviews, its standard deviation was over ten times that of plain Monte Carlo, and
+the estimated best slope did about the same as plain Monte Carlo.
 
 ### Go token by token
 
@@ -892,6 +891,36 @@ This works because the imbalance was an accident. If someone *always* gives A th
 we're back to being wrong about the mean.[ref]You could fix that by centering $g$ on the mix that A was given, but then you'd be estimating its pass rate on that mix. To compare the
 two models, you have to correct them both to the *same* mix, and then the regression has to be right, because it's no longer
 just removing noise.[/ref]
+
+### Data quality is the same question
+
+A lot of the work in pretraining goes into deciding which data is worth training on. That's this problem again. Some of the web is like the impossible task: hard to predict, with nothing
+to learn from it.
+
+You can't tell by looking at the loss. Suppose the next token, $Y$, really comes from $p^*(\cdot \mid x)$. The expected loss has two parts:
+
+$$
+\begin{aligned}
+&\E[-\log p_\theta(Y \mid X) \mid X = x] \\
+&= \underbrace{\mathrm{H}(p^*(\cdot \mid x))}_{\text{luck}} + \underbrace{\KL(p^*(\cdot \mid x) \,\|\, p_\theta(\cdot \mid x))}_{\text{left to learn}}
+\end{aligned}
+$$
+
+A list of random digits has a high loss forever. Once the model knows that they're random, it's all luck: the expected gradient is zero, but the gradient of each sample isn't.
+
+So, compare the loss to what you *expected* on this text. Use a second model, $p_{\text{ref}}$, that has already learned what it can from similar text:
+
+$$
+-\log p_\theta(Y \mid x) - \bigl( -\log p_{\text{ref}}(Y \mid x) \bigr)
+$$
+
+If $p_{\text{ref}}$ is good, the luck cancels, and what's left on average is what $p_\theta$ still has to learn. This is the idea behind RHO-LOSS ([Mindermann et al., 2022](https://arxiv.org/abs/2206.07137)), which looks
+for points that are "learnable, worth learning, and not yet learnt". Rho-1 ([Lin et al., 2024](https://arxiv.org/abs/2404.07965)) also uses a reference model, to score one token at a time. Others predict
+quality directly from the text. FineWeb-Edu ([Penedo et al., 2024](https://arxiv.org/abs/2406.17557)) uses a linear regression on a document's embedding, just like our [probe](#find-good-groups).
+
+**It isn't a control variate, though.** The reference model doesn't depend on $\theta$, so subtracting its loss doesn't change the gradient at all. It only helps you choose the data, and
+that changes the question: you're now learning from a different distribution. A baseline reduces the noise and leaves the target alone. A filter moves the target, so you'd better like where it's going.
+The impossible tasks are the exception. Their expected gradient is zero, so if you're sure that a task is impossible, you can throw it out and lose nothing.
 
 ## You've seen this before
 
