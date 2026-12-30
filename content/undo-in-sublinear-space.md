@@ -10,21 +10,29 @@ We'd like to devise an algorithm, which can reconstruct each point in the
 sequence efficiently as we traverse it backwards. You can think of this as
 "hitting undo" from the end of the sequence or reversing a singly linked list.
 
-Obviously, we *could* just <span data-undo="all">record the entire sequence</span>, but if $n$ is large *or*
+Obviously, we *could* just record the entire sequence, but if $n$ is large *or*
 the size of each state is large, this will be infeasible.
 
-**Idea 0**: <span data-undo="0">Rerun the forward pass $n$ times.</span> Runtime $\mathcal{O}(n^2)$, space
+In the animation below, each critter is a state held in memory. It can hop right (apply $f$) and leave a copy where it stood, but it can't go back. The tiles have to be read off from right to left. In the diagram under them, time runs down: blue lines are critters waiting, red lines are hops, and yellow dots are states being read off. The number of lines at any height is the memory in use.
+
+<div class="undo-fig" data-idea="all"></div>
+
+**Idea 0**: Rerun the forward pass $n$ times. Runtime $\mathcal{O}(n^2)$, space
   $\mathcal{O}(1)$.
 
-**Idea 1**: Suppose <span data-undo="1">we save $0 < k \le n$ evenly spaced "checkpoint" states</span>.
+<div class="undo-fig" data-idea="0"></div>
+
+**Idea 1**: Suppose we save $0 < k \le n$ evenly spaced "checkpoint" states.
 Clearly, this gives us $\mathcal{O}(k)$ space, but what does it do to the
 runtime?  Well, if we are at time $t$ the we have to "replay" computation from
 the last recorded checkpoint to get $s_t$, which takes $O(n/k)$ time. Thus, the
 overall runtimes becomes $O(n^2/k)$. This runtime is not ideal.
 
+<div class="undo-fig" data-idea="1"></div>
+
 **Idea 2**: *Idea 1* did something kind of silly, within a chunk of size $n/k$,
 it does each computation multiple times! Suppose we increase the memory
-requirement *just a little bit* to <span data-undo="2">remember the current chunk we're working on</span>,
+requirement *just a little bit* to remember the current chunk we're working on,
 making it now $\mathcal{O}(k + n/k)$. Now, we compute each state at most $2$
 times: once in the initial sequence and once in the reverse. This implies a
 *linear* runtime.  Now, the question: how should we set $k$ so that we minimize
@@ -33,6 +41,8 @@ extra space? Easy! Solve the following little optimization problem:
 $$
 \underset{k}{\textrm{argmin}}\ k+n/k = \sqrt{n}
 $$
+
+<div class="undo-fig" data-idea="2"></div>
 
 <details class="derivation" markdown="1">
 <summary>Derivation</summary>
@@ -97,9 +107,11 @@ going to work this out for $k=2$ (and then claim that the value of $k$ doesn't
 matter).
 
 Run forward to get the midpoint at $s_{m}$, where $m=b + \lfloor n/2
-\rfloor$. Next, <span data-undo="3">recurse on the left and right chunks</span> $[b,m)$ and $[m,e)$.
+\rfloor$. Next, recurse on the left and right chunks $[b,m)$ and $[m,e)$.
 We hit the base case when the width of the interval is
 one.
+
+<div class="undo-fig" data-idea="3"></div>
 
 Note that we implicitly store midpoints as we recurse (thanks to the stack
 frame).  The max depth of the recursion is $\mathcal{O}(\log n)$, which gives us
@@ -132,12 +144,21 @@ def recursive(f, s0, b, e):
 
 </details>
 
-Here are all of the ideas in action. Each critter is a state held in memory. It can hop right (apply $f$) and leave a copy where it stood, but it can't go back. The tiles have to be read off from right to left.
+**Summary**: Here is what each idea costs with $k = \sqrt{n}$. The numbers are counts from the animations: hops are applications of $f$, and critters are states in memory.
 
-<div id="undo-figure"></div>
+<div id="undo-summary">
+<table>
+<thead><tr><th></th><th>Time (hops)</th><th>Space (critters)</th></tr></thead>
+<tbody>
+<tr data-i="all"><td>Record everything</td><td><b></b> $\mathcal{O}(n)$</td><td><b></b> $\mathcal{O}(n)$</td></tr>
+<tr data-i="0"><td>Idea 0: rerun</td><td><b></b> $\mathcal{O}(n^2)$</td><td><b></b> $\mathcal{O}(1)$</td></tr>
+<tr data-i="1"><td>Idea 1: checkpoints</td><td><b></b> $\mathcal{O}(n \sqrt{n})$</td><td><b></b> $\mathcal{O}(\sqrt{n})$</td></tr>
+<tr data-i="2"><td>Idea 2: checkpoints + chunk</td><td><b></b> $\mathcal{O}(n)$</td><td><b></b> $\mathcal{O}(\sqrt{n})$</td></tr>
+<tr data-i="3"><td>Idea 3: recursion</td><td><b></b> $\mathcal{O}(n \log n)$</td><td><b></b> $\mathcal{O}(\log n)$</td></tr>
+</tbody>
+</table>
+</div>
 <script defer src="/blog/js/undo.js"></script>
-
-In the diagram, time runs down: blue lines are critters waiting, red lines are hops, and yellow dots are states being read off. The number of lines at any height is the memory in use.
 
 ## Remarks
 

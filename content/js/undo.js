@@ -1,39 +1,26 @@
-// The figure in "Reversing a Sequence with Sublinear Space". A critter is a state held in memory: it can hop right (apply f) and leave a copy
+// The figures in "Reversing a Sequence with Sublinear Space". A critter is a state held in memory: it can hop right (apply f) and leave a copy
 // where it stood, but never go back. Hops are the runtime, critters on the tiles are the space. No libraries. A run is worked out ahead of time.
 (() => {
-const root = document.getElementById('undo-figure'); if (!root) return;
+const figures = [...document.querySelectorAll('.undo-fig')]; if (!figures.length) return;
 const CSS = `
-#undo-figure{margin:2em 0 2.2em;clear:both}
-.undo-stage{position:relative;height:440px;border-top:4px solid var(--ink,#14110f);border-bottom:4px solid var(--ink,#14110f)}
-.undo-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.undo-fig{margin:1.6em 0 2em;clear:both}
+.undo-stage{position:relative;height:330px;border-top:4px solid var(--ink,#14110f);border-bottom:4px solid var(--ink,#14110f)}
+[data-idea="3"] .undo-stage{height:390px}.undo-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .undo-n{position:absolute;left:0;top:10px;display:flex;gap:28px;font-size:15px;line-height:1.2;pointer-events:none}.undo-n b{display:block;font:900 34px/1 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
-.undo-say{display:grid;text-align:left;margin:14px 0 12px;line-height:1.5}.undo-say>span{grid-area:1/1;visibility:hidden}.undo-say>span.on{visibility:visible}
-.undo-bar{display:flex;flex-wrap:wrap;gap:10px 14px}.undo-bar>div{display:flex}
-#undo-figure button{font:inherit;font-size:15px;line-height:1.2;color:var(--ink,#14110f);background:#fffdf6;border:1.5px solid var(--ink,#14110f);border-radius:0;cursor:pointer;margin:0}
+.undo-bar{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px 14px}.undo-bar>div{display:flex}
+.undo-fig button{font:inherit;font-size:15px;line-height:1.2;color:var(--ink,#14110f);background:#fffdf6;border:1.5px solid var(--ink,#14110f);border-radius:0;cursor:pointer;margin:0}
 .undo-bar button{min-height:44px;min-width:44px;padding:8px 10px}.undo-bar button+button{margin-left:-1.5px!important}
-#undo-figure button:hover{background:#e2d6b8}#undo-figure button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}#undo-figure button:disabled{color:#a3967a;background:none;cursor:default}
-#undo-figure button:focus-visible{outline:3px solid #0d4f9e;outline-offset:2px;position:relative;z-index:1}
-.undo-bar [data-do=play]{min-width:68px}.undo-k output{display:grid;place-items:center;min-width:66px;border:solid var(--ink,#14110f);border-width:1.5px 0;font-size:15px;background:#fffdf6}.undo-k button+output+button{margin:0!important}.undo-k.off{visibility:hidden}
-.undo-pick{margin:16px 0 0}.undo-row{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:center;width:100%;text-align:left;font-size:15px;line-height:1.25}
-.undo-pick button{min-height:46px;padding:6px 12px}.undo-pick button+button{margin-top:-1.5px!important}div.undo-row{padding:0 13.5px 5px}
-.undo-row>span+span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.undo-row b{font:900 20px/1.2 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums;min-width:2.3em}
-[data-undo]{background:linear-gradient(#f5b414,#f5b414) 0 100%/100% 0 no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}[data-undo].on{background-size:100% 42%}
-@media(max-width:735px){.undo-stage{height:390px}.undo-pick button{padding:6px 8px}div.undo-row{padding:0 9.5px 5px}}
+.undo-fig button:hover{background:#e2d6b8}.undo-fig button[aria-pressed=true]{background:var(--ink,#14110f);color:#fffdf6}.undo-fig button:disabled{color:#a3967a;background:none;cursor:default}
+.undo-fig button:focus-visible{outline:3px solid #0d4f9e;outline-offset:2px;position:relative;z-index:1}
+.undo-bar [data-do=play]{min-width:68px}.undo-k output{display:grid;place-items:center;min-width:66px;border:solid var(--ink,#14110f);border-width:1.5px 0;font-size:15px;background:#fffdf6}.undo-k button+output+button{margin:0!important}
+#undo-summary table{width:100%;border-collapse:collapse;margin:0;font-size:16px;line-height:1.3}#undo-summary :is(th,td){padding:9px 10px 9px 0;text-align:left;font-weight:400;border:0;border-bottom:1.5px solid var(--ink,#14110f);background:none;vertical-align:baseline}#undo-summary thead th{border-bottom-width:4px}
+#undo-summary b{display:inline-block;min-width:4.2em;font:900 20px/1.2 Jost,Futura,sans-serif;font-variant-numeric:tabular-nums}
+@media(max-width:735px){.undo-stage{height:310px}}
 `;
-const IDEAS = [
-  { id: 'all', name: 'Record everything', time: '$O(n)$', space: '$O(n)$', say: 'Leave a copy on every tile, then read them off from the right.' },
-  { id: '0', name: 'Idea 0: rerun', time: '$O(n^2)$', space: '$O(1)$', say: 'Keep only $s_0$, and run again from the start for every state.' },
-  { id: '1', name: 'Idea 1: checkpoints', time: '$O(n^2/k)$', space: '$O(k)$', say: 'Leave $k$ checkpoints on the way. For every state, replay from the nearest checkpoint to its left.' },
-  { id: '2', name: 'Idea 2: checkpoints + chunk', time: '$O(n)$', space: '$O(k + n/k)$', say: 'Replay each chunk only once, by remembering all of the chunk we are working on.' },
-  { id: '3', name: 'Idea 3: recursion', time: '$O(n \\log n)$', space: '$O(\\log n)$', say: 'Send a copy to the midpoint. Reverse the right half from there, then the left half, each in the same way.' }];
-root.innerHTML = `
-<div class="undo-stage"><canvas role="img" aria-label="Critters on a row of numbered tiles. They hop to the right, some stay behind as copies, and the tiles are read off from right to left. Below, a diagram with time running down shows where every critter waited and hopped."></canvas><div class="undo-n"><span><b data-v="hops">0</b>hops</span><span><b data-v="now">1</b>critters now</span><span><b data-v="most">1</b>at most</span></div></div>
-<div class="undo-say">${IDEAS.map(i => `<span data-k="${i.id}">${i.say}</span>`).join('')}</div>
-<div class="undo-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button></div><div role="group" aria-label="Length of the sequence"><button type="button" data-n="16">$n = 16$</button><button type="button" data-n="64">$n = 64$</button></div><div class="undo-k" role="group" aria-label="Number of checkpoints"><button type="button" data-do="less" aria-label="Fewer checkpoints">−</button><output></output><button type="button" data-do="more" aria-label="More checkpoints">+</button></div></div>
-<div class="undo-pick"><div class="undo-row"><span></span><span>Hops (time)</span><span>Critters (space)</span></div>${IDEAS.map(i => `<button type="button" class="undo-row" data-i="${i.id}"><span>${i.name}</span><span><b></b>${i.time}</span><span><b></b>${i.space}</span></button>`).join('')}</div>`;
 document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
-{ let n = 0; const t = setInterval(() => { if (window.MathJax && MathJax.typesetPromise && document.querySelector("p mjx-container")) { clearInterval(t); MathJax.typesetPromise([root]); } else if (++n > 200) clearInterval(t); }, 100); }
-const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NS = l => `<div role="group" aria-label="Length of the sequence">${l.map(n => `<button type="button" data-n="${n}">$n = ${n}$</button>`).join('')}</div>`;
+const typeset = e => { let n = 0; const t = setInterval(() => { if (window.MathJax && MathJax.typesetPromise && document.querySelector('p mjx-container')) { clearInterval(t); MathJax.typesetPromise([e]); } else if (++n > 200) clearInterval(t); }, 100); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', W = '#fffdf6', mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- the algorithms ----------
@@ -56,33 +43,37 @@ function simulate(id, n, k) {
     if (o.hop) { hops.push([o.t, time]); time++; held.add(o.t + 1); since[o.t + 1] = time; mover = o.t + 1; most = Math.max(most, held.size); } else { outs.push([o.t, time]); mover = -1; } });
   return { ops, waits, hops, outs, time, most, left: held.size };
 }
-window.UndoFigure = { plan, simulate };
+window.UndoFigure = { plan, simulate, figs: {} };
+
+figures.forEach(root => {
+const idea = root.dataset.idea, parts = idea === '1' || idea === '2';
+root.innerHTML = `
+<div class="undo-stage"><canvas role="img" aria-label="Critters on a row of tiles. They hop to the right, some stay behind as copies, and the tiles are read off from right to left. Below, a diagram with time running down shows where every critter waited and hopped."></canvas><div class="undo-n"><span><b data-v="hops">0</b>hops</span><span><b data-v="now">1</b>critters now</span><span><b data-v="most">1</b>at most</span></div></div>
+<div class="undo-bar"><div><button type="button" data-do="play">Play</button><button type="button" data-do="step">Step</button></div>${idea === 'all' ? '' : NS([16, 64])}${parts ? '<div class="undo-k" role="group" aria-label="Number of checkpoints"><button type="button" data-do="less" aria-label="Fewer checkpoints">−</button><output></output><button type="button" data-do="more" aria-label="More checkpoints">+</button></div>' : ''}</div>`;
+typeset(root); const cv = root.querySelector('canvas'), stage = cv.parentElement, c = cv.getContext('2d');
 
 // ---------- playing ----------
-let n = 16, k = 4, idea = 'all', run, wait = [], at = 0, u = 0, playing = false, stepping = false, tour = !calm, rest = 0, raf = 0, last = 0, visible = false, resume = !calm;
-const over = () => at >= run.ops.length, $ = q => root.querySelector(q), btn = q => $(`[data-do=${q}]`), LONG = 10;
+let n = 16, k = 4, run, wait = [], at = 0, u = 0, playing = false, stepping = false, raf = 0, last = 0, visible = false, resume = !calm;
+const over = () => at >= run.ops.length, $ = q => root.querySelector(q), btn = q => $(`[data-do=${q}]`), LONG = 9;
 function load() {
-  run = simulate(idea, n, k); at = calm ? run.ops.length : 0; u = 0; rest = 0; stepping = false;
+  run = simulate(idea, n, k); at = calm ? run.ops.length : 0; u = 0; stepping = false;
   const N = run.ops.length, floor = Math.min(.3, Math.max(.004, (LONG - 3) / N)); wait = run.ops.map((o, i) => floor + (.34 - floor) * Math.exp(-i / 9));   // slow at first, then as fast as it takes
-  root.querySelectorAll('[data-i]').forEach(b => { const s = simulate(b.dataset.i, n, k), v = b.querySelectorAll('b'); v[0].textContent = s.time.toLocaleString('en-US'); v[1].textContent = s.most; b.setAttribute('aria-pressed', b.dataset.i === idea); });
-  root.querySelectorAll('.undo-say>span').forEach(e => { const on = e.dataset.k === idea; e.classList.toggle('on', on); e.setAttribute('aria-hidden', !on); });
   root.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
-  $('.undo-k').classList.toggle('off', idea !== '1' && idea !== '2'); $('output').textContent = 'k = ' + k; btn('less').disabled = k <= 1; btn('more').disabled = k >= n;
-  document.querySelectorAll('[data-undo]').forEach(e => e.classList.toggle('on', e.dataset.undo === idea)); name(); paint();
+  if (parts) { $('output').textContent = 'k = ' + k; btn('less').disabled = k <= 1; btn('more').disabled = k >= n; }
+  name(); paint();
 }
 function name() { btn('play').textContent = playing ? 'Pause' : over() ? 'Again' : 'Play'; btn('step').disabled = over(); }
 const wake = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(tick); } };
 function tick(now) { raf = 0; let dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now;
   if (stepping) { u += dt / .4; if (u >= 1) { at++; u = 0; stepping = false; name(); } }
   else if (playing) { while (dt > 0 && !over()) { const need = (1 - u) * wait[at]; if (dt < need) { u += dt / wait[at]; dt = 0; } else { dt -= need; at++; u = 0; } }
-    if (over()) { const i = IDEAS.findIndex(x => x.id === idea); if (tour && i < IDEAS.length - 1) { rest += dt; if (rest > 2.4) { idea = IDEAS[i + 1].id; load(); } } else { playing = false; name(); } } }
+    if (over()) { playing = false; name(); } }
   paint(); if (playing || stepping) wake(); }
-const play = on => { playing = on; stepping = false; name(); wake(); }, change = () => { tour = false; load(); resume = false; if (calm) paint(); else play(true); };
+const play = on => { playing = on; stepping = false; name(); wake(); }, change = () => { load(); resume = false; if (calm) paint(); else play(true); };
 btn('play').onclick = () => { if (playing) return play(false); if (over()) { load(); at = 0; } resume = false; play(true); };
-btn('step').onclick = () => { if (over()) return; tour = false; resume = false; playing = false; if (stepping || calm) { at++; u = 0; } stepping = !calm && !over(); name(); paint(); wake(); };
-root.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => { idea = b.dataset.i; change(); }; });
+btn('step').onclick = () => { if (over()) return; resume = false; playing = false; if (stepping || calm) { at++; u = 0; } stepping = !calm && !over(); name(); paint(); wake(); };
 root.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { n = +b.dataset.n; k = Math.sqrt(n); change(); }; });
-btn('less').onclick = () => { k /= 2; change(); }; btn('more').onclick = () => { k *= 2; change(); };
+if (parts) { btn('less').onclick = () => { k /= 2; change(); }; btn('more').onclick = () => { k *= 2; change(); }; }
 
 // ---------- drawing ----------
 let w = 0, h = 0;
@@ -97,7 +88,7 @@ function critter(x, y, s, o) {   // x, y: between the feet
 function show(q, v) { const e = $(`[data-v=${q}]`), t = v.toLocaleString('en-US'); if (e.textContent !== t) e.textContent = t; }
 function paint() {
   if (!w) return; c.clearRect(0, 0, w, h);
-  const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = 132, box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
+  const o = run.ops[at], P = (w - 4) / n, X = t => 2 + (t + .5) * P, S = Math.min(P * .78, 27), big = n <= 16, G = 122, box = big ? 24 : 16, top = G + box + 16, now = o ? o.time + (o.hop ? u : 0) : run.time;
   show('hops', o ? o.time : run.time); show('now', o ? o.held.length : 0); show('most', o ? o.most : run.most);
   // the tiles; those read off are yellow
   let read = n; if (o) { read = 0; for (let i = 0; i < at; i++) if (!run.ops[i].hop) read++; }
@@ -118,8 +109,16 @@ function paint() {
   c.restore(); c.fillStyle = K; c.fillRect(0, G - 1, w, 2);
 }
 new ResizeObserver(() => { const r = Math.min(devicePixelRatio || 1, 2); w = stage.clientWidth; h = stage.clientHeight; if (!w) return; cv.width = w * r; cv.height = h * r; c.setTransform(r, 0, 0, r, 0, 0); paint(); }).observe(stage);
-new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .35) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .35] }).observe(stage);
+new IntersectionObserver(es => { const e = es[es.length - 1]; visible = e.isIntersecting; if (visible) { if (resume && e.intersectionRatio >= .6) { resume = false; play(true); } wake(); } else if (playing) { resume = true; play(false); } }, { threshold: [0, .6] }).observe(stage);
 if (document.fonts) document.fonts.ready.then(paint);
 load();
-UndoFigure.goto = (id, n1, k1, f) => { idea = id; n = n1; k = k1; tour = false; load(); play(false); resume = false; at = Math.floor(f * run.ops.length); u = f < 1 ? .5 : 0; name(); paint(); };
+UndoFigure.figs[idea] = (n1, k1, f) => { n = n1; k = k1; load(); play(false); resume = false; at = Math.floor(f * run.ops.length); u = f < 1 ? .5 : 0; name(); paint(); };
+});
+
+// ---------- the table at the end: the same counts, for longer sequences too ----------
+const sum = document.getElementById('undo-summary');
+if (sum) { sum.classList.add('undo-fig'); sum.insertAdjacentHTML('afterbegin', `<div class="undo-bar" style="margin:0 0 8px">${NS([16, 64, 1024])}</div>`);
+  const count = (id, n, k) => { const ops = plan(id, n, k); let hops = 0, now = 1, most = 1; ops.forEach(o => { if (o.hop) { hops++; if (o.stay) most = Math.max(most, ++now); } else now--; }); return [hops, most]; };
+  const fill = n => { sum.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); sum.querySelectorAll('tr[data-i]').forEach(e => { count(e.dataset.i, n, Math.sqrt(n)).forEach((v, i) => { e.querySelectorAll('b')[i].textContent = v.toLocaleString('en-US'); }); }); };
+  sum.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => fill(+b.dataset.n); }); fill(64); typeset(sum.querySelector('.undo-bar')); }
 })();
