@@ -277,13 +277,14 @@ $b^*(x) = \frac{\E\left[ r(X, Y) \, \| \nabla \log p_\theta(Y \mid X) \|^2 \mid 
 </details>
 
 <div id="cv-rl"></div>
+<script defer src="/blog/js/play-bar.js"></script>
 <script defer src="/blog/js/control-variates-rl.js"></script>
 
 In the figure, there are four kinds of tasks, and critters for the model's attempts. Each task has 16 possible answers, 4 of which are right, except for the
 impossible one, which has no right answers. The red bars show how noisy each task makes the gradient (the
 exact variance given $X = x$, summed over the coordinates), and they're wider for tasks that are more common.
 
-Slide the mix to make the tasks easier or harder. If the tasks were all alike, one baseline would do. It's the *mix* that breaks it: the more
+Press play to train the model, and change the mix to make the tasks easier or harder. If the tasks were all alike, one baseline would do. It's the *mix* that breaks it: the more
 the pass rates differ, the more luck there is in the draw.
 
 <details class="derivation" markdown="1">

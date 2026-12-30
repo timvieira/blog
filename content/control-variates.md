@@ -134,10 +134,11 @@ measurements get better, and **the fitted slope tends to the foot of the
 perpendicular**.
 
 <div id="cv-figure"></div>
+<script defer src="/blog/js/play-bar.js"></script>
 <script defer src="/blog/js/control-variates.js"></script>
 
 The yellow dot is the intercept, our estimate of $\mu$, which is the dashed line. The
-critter stands at the fitted slope. Add samples, and it settles at $\lambda^*$. You can
+critter stands at the fitted slope. Press play to add samples, and it settles at $\lambda^*$. You can
 also drag it to try a slope of your own.
 
 Everything you'd want to know is in this picture.
@@ -637,7 +638,7 @@ This is still unbiased and never negative, it uses the same numbers, and there's
 
 The token-by-token version beats the original at every $\beta$. But a slope of $-1$ still goes wrong eventually: at $\beta = 2$, it's worse than plain
 Monte Carlo. The best slope never is.
-Picking a good $g$ and picking a good slope are different problems, and it pays to solve both. (Press "Token by token" in the figure. The points
+Picking a good $g$ and picking a good slope are different problems, and it pays to solve both. (Press "tokens" in the figure. The points
 are no longer on the curve, but they're still above the tangent line.) There's also a [numerical trap](#appendix-a-numerical-trap) to avoid.
 
 ## You've seen this before

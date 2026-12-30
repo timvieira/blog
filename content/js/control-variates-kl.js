@@ -4,16 +4,10 @@
 const root = document.getElementById('cv-kl'); if (!root) return;
 document.head.append(Object.assign(document.createElement('style'), { textContent: `
 #cv-kl{margin:2em 0 2.2em;clear:both}#cv-kl canvas{display:block;width:100%;height:340px}
-#cv-kl label{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:12px;align-items:center;min-height:44px;font-size:16px}
-#cv-kl input{width:100%;margin:0;accent-color:#d4261c}#cv-kl output{text-align:right;font-variant-numeric:tabular-nums}
-#cv-kl p{margin:8px 0 0;font-size:16px;line-height:1.5}#cv-kl .cv-worst{min-height:6em}
-#cv-kl .cv-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#cv-kl button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;color:#14110f;background:#fffdf6;border:1.5px solid #14110f;cursor:pointer}#cv-kl button[aria-pressed=true]{background:#14110f;color:#fffdf6}` }));
-root.innerHTML = `<canvas role="img" aria-label="Each dot is a generated movie review, placed by its ratio and its log-ratio, with the tangent line of k3 and the best line. With more tuning, a few reviews run far to the right."></canvas>
-<label><span>tuning <i>β</i></span><input type="range" min="0.05" max="2" step="0.05" value="0.5"><output></output></label>
-<p class="cv-say" aria-live="polite"></p><p class="cv-worst"></p>
-<div class="cv-bar"><button type="button" data-m="0" aria-pressed="true">Whole review</button><button type="button" data-m="1" aria-pressed="false">Token by token</button><button type="button" data-do="new">New reviews</button></div>`;
-const cv = root.querySelector('canvas'), c = cv.getContext('2d'), inp = root.querySelector('input'), say = root.querySelector('.cv-say'), worst = root.querySelector('.cv-worst');
+#cv-kl .cv-worst{margin:8px 0 0;font-size:15px;line-height:1.45;min-height:5.8em}` }));
+root.innerHTML = `<div class="pb-n"></div><canvas role="img" aria-label="Each dot is a generated movie review, placed by its ratio and its log-ratio, with the tangent line of k3 and the best line. With more tuning, a few reviews run far to the right."></canvas>
+<p class="cv-worst"></p>`;
+const cv = root.querySelector('canvas'), c = cv.getContext('2d'), say = root.querySelector('.pb-n'), worst = root.querySelector('.cv-worst');
 const R = '#d4261c', B = '#0d4f9e', Y = '#f5b414', K = '#14110f', P = '#f6eedb', N = 150;
 
 // ---------- the language models ----------
@@ -37,13 +31,13 @@ function exact(p) {   // the expected total of a per-token cost, and of the prod
   return { kl, mc, best: [-(kl + back) / chi, cov / vg], k3: [mc + chi - 2 * (kl + back), mc + vg + 2 * cov], opt: [mc - (kl + back) ** 2 / chi, mc - cov * cov / vg] }; }
 
 // ---------- the figure ----------
-let U = [], seed = 0, mode = 0, w = 0, h = 0;
+let beta = .05, seed = 0, mode = 0, w = 0, h = 0;
 function rng(s) { return () => { s = s + 0x6D2B79F5 | 0; let z = Math.imul(s ^ s >>> 15, 1 | s); z = z + Math.imul(z ^ z >>> 7, 61 | z) ^ z; return ((z ^ z >>> 14) >>> 0) / 4294967296; }; }
 function reviews(p) { return Array.from({ length: N }, (_, i) => { const r = rng(seed + i * 7919); let x = 0, f = 0, G = 0, s = []; while (x < M) { let u = r(), e; for (e of p[x]) if ((u -= e[1]) < 0) break; f -= e[2]; G += Math.expm1(e[2]); x = e[0]; if (x < M) s.push(words[x]); } return { f, g: [Math.expm1(-f), G], s: s.join(' ').replace(/ \./g, '.').replace(/\bi\b/g, 'I').replace(/(^|\. )([a-z])/g, (m, a, b) => a + b.toUpperCase()) }; }); }
 const line = (a, b, x, y, col, lw, dash) => { c.beginPath(); c.setLineDash(dash || []); c.moveTo(a, b); c.lineTo(x, y); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); c.setLineDash([]); };
 const text = (s, x, y, col, al) => { c.font = 'italic 16px Georgia, serif'; c.textAlign = al || 'center'; c.lineWidth = 5; c.strokeStyle = P; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
 function paint() {
-  if (!w) return; const b = +inp.value, p = tune(b), S = exact(p), D = reviews(p), slope = S.best[mode];
+  if (!w) return; const b = beta, p = tune(b), S = exact(p), D = reviews(p), slope = S.best[mode];
   const x0 = w * .36, u = Math.min((w - x0) / 4.4, h / 6.4), y0 = h * .6, X = g => x0 + g * u, V = f => y0 - f * u; c.clearRect(0, 0, w, h); c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
   line(x0, 0, x0, h, K, 1.5); line(0, V(0), w, V(0), K, 1);
   c.globalAlpha = .16; D.forEach(d => line(X(d.g[mode]), V(d.f), x0, V(d.f + d.g[mode]), R, 1)); c.globalAlpha = 1;
@@ -52,14 +46,14 @@ function paint() {
   D.forEach(d => { const g = d.g[mode]; c.globalAlpha = .6; line(x0 - 15, V(d.f + g), x0 - 3, V(d.f + g), R, 1.5); line(x0 + 3, V(d.f - slope * g), x0 + 15, V(d.f - slope * g), K, 1.5); c.beginPath(); c.arc(X(g), V(d.f), 3.2, 0, 7); c.fillStyle = B; c.fill(); c.globalAlpha = 1; });
   c.beginPath(); c.arc(x0, V(S.kl), 5.5, 0, 7); c.fillStyle = Y; c.fill(); c.strokeStyle = K; c.lineWidth = 2; c.stroke();
   const g1 = h * .33 / u; text(mode ? 'k₃, token by token' : 'tangent (k₃)', X(g1) - 14, V(-g1) + 6, R, 'right'); const ye = V(S.kl + slope * (w - x0) / u); text('best line', w - 8, Math.min(h - 14, ye - 10), K, 'right'); text('f', x0 - 24, 18, K); text('g', w - 10, V(0) + 18, K); c.restore();
-  const pc = v => v === Infinity ? 'infinite variance' : `${v / S.mc < .1 ? (100 * v / S.mc).toFixed(1) : Math.round(100 * v / S.mc)}% of the variance`, n = z => z.toFixed(2).replace('-', '−').replace('−0.00', '0');
-  inp.nextSibling.textContent = b.toFixed(2);
-  say.textContent = `The KL divergence is ${S.kl.toFixed(S.kl < .1 ? 3 : 2)}, and the best slope is ${n(slope)}. Compared to plain Monte Carlo, k₃ has ${pc(S.k3[mode])}, and the best slope has ${pc(S.opt[mode])}.`;
+  const pc = v => v === Infinity ? '∞' : `${v / S.mc < .1 ? (100 * v / S.mc).toFixed(1) : Math.round(100 * v / S.mc).toLocaleString('en-US')}%`;
+  say.innerHTML = `<span>tuning <b>${b.toFixed(2)}</b></span><span>KL <b>${S.kl.toFixed(S.kl < .1 ? 3 : 2)}</b></span><span>variance, compared to plain Monte Carlo: <i>k</i>₃ <b style="color:${R}">${pc(S.k3[mode])}</b>, best line <b>${pc(S.opt[mode])}</b></span>`;
   const top = D.reduce((a, d) => d.f < a.f ? d : a), off = D.filter(d => X(d.g[mode]) > w).length, cut = top.s.length > 190 ? top.s.slice(0, top.s.lastIndexOf(' ', 180)) + ' …' : top.s;
   worst.textContent = `Largest ratio (${Math.exp(-top.f).toLocaleString('en-US', { maximumSignificantDigits: 2 })}): “${cut}”` + (off ? ` ${off} of the ${N} reviews ${off > 1 ? 'are' : 'is'} off the chart to the right.` : '');
 }
-inp.addEventListener('input', paint);
-root.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { mode = +b.dataset.m; root.querySelectorAll('[data-m]').forEach(o => o.setAttribute('aria-pressed', o === b)); paint(); }; });
-root.querySelector('[data-do=new]').onclick = () => { seed = Math.random() * 1e9 | 0; paint(); }; seed = 11; window.CVKL = { exact, tune };
-new ResizeObserver(() => { const d = Math.min(devicePixelRatio || 1, 2); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); paint(); }).observe(cv);
+const bar = PlayBar(root, { stage: cv, seconds: 11, label: 'Amount of tuning', draw: t => { beta = .05 + Math.round(t * 195) / 100; paint(); },
+  sets: PlayBar.set('ratio of', 'Ratio of', [[0, 'reviews', 'One ratio for the whole review'], [1, 'tokens', 'One ratio for each token']]) + PlayBar.set('', 'New reviews', [[1, PlayBar.DIE, 'New reviews']]) }), $ = q => bar.el.querySelector(q);
+const modes = [...bar.el.querySelectorAll('[data-ratio]')], press = () => modes.forEach(b => b.setAttribute('aria-pressed', +b.dataset.ratio === mode)); modes.forEach(b => { b.onclick = () => { mode = +b.dataset.ratio; press(); paint(); }; }); press();
+$('[data-new]').setAttribute('aria-label', 'New reviews'); $('[data-new]').onclick = () => { seed = Math.random() * 1e9 | 0; paint(); }; seed = 11; window.CVKL = { exact, tune };
+new ResizeObserver(() => { const d = Math.min(devicePixelRatio || 1, 2); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); bar.paint(); }).observe(cv);
 })();
