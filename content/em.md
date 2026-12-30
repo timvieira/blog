@@ -48,8 +48,9 @@ Consider the following examples:
 
 4. **Clustering:** $X_i$ is a point and the cluster that it came from, and $f$ throws away the cluster.
 
-5. **Parsing:** $X_i$ is a parse tree, and $f$ keeps only its sentence.  EM for
-   context-free grammars is the inside-outside algorithm.
+5. **Parsing:** $X_i$ is a parse tree, and $f$ keeps only its sentence.
+
+6. **Reasoning:** $X_i$ is a rationale followed by an answer, and $f$ keeps only whether the answer is correct.
 
 If the observations are noisy, make the noise part of $X_i$.  In general, $X_i$ should include everything that
 affects what we get to see.[ref]It's tempting to say that we just learn that $X_i$ is in some
