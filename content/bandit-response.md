@@ -60,6 +60,17 @@ This is REINFORCE with a baseline. The first term vanishes because the probabili
 
 So a baseline is a guess at the rewards that we didn't see.
 
+**A different guess for each action.** Now let the guess depend on the action. This is known as an *action-dependent baseline*. Plug it into the gradient again:
+
+$$
+\sum_a \hat{r}(a) \, \nabla_\theta \, p(a)
+= \underbrace{\sum_a c(a) \, \nabla_\theta \, p(a)}_{\text{not zero!}} + \big( r(A) - c(A) \big) \, \nabla_\theta \log p(A)
+$$
+
+The second term looks just like REINFORCE with a baseline, so it's tempting to stop there. But the first term no longer vanishes, and if we leave it out, the gradient is wrong, even on average.
+
+The first term is the gradient that we would get if our guesses were the truth. The second term corrects it, using the one reward that we actually saw.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
