@@ -1,7 +1,6 @@
 title: Importance Sampling with Auxiliary Randomness
 date: 2026-12-31
 comments: true
-status: draft
 ai: true
 tags: sampling, importance-sampling, statistics, notebook, variance-reduction, program-tracing
 
@@ -26,3 +25,6 @@ tags: sampling, importance-sampling, statistics, notebook, variance-reduction, p
 {% notebook auxiliary-randomness.ipynb cells[18:21] %}
 
 </details>
+
+**How this post was made.** This post started as a notebook of mine, and was written with extensive help from
+[Claude](https://claude.ai). The main idea and the final editorial decisions are mine.

@@ -242,6 +242,9 @@ at $m=n$. (Note that MC's x-axis measures raw evaluations, not distinct ones.)
 tagged with [sampling](https://timvieira.github.io/blog/index.html#tag=sampling) and
 [reservoir sampling](https://timvieira.github.io/blog/index.html#tag=reservoir-sampling).
 
+ - [Importance Sampling with Auxiliary Randomness](https://timvieira.github.io/blog/importance-sampling-with-auxiliary-randomness/)
+   explains why we can divide by $q_i(\tau)$, and how much extra noise it adds.
+
  - Edith Cohen, "The Magic of Random Sampling"
    ([slides](http://www.cohenwang.com/edith/Talks/MagicSampling201611.pdf),
    [talk](https://www.youtube.com/watch?v=jp83HyDs8fs))
