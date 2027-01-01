@@ -112,7 +112,7 @@ Everything that we said before still holds. But even a perfect guess, $\guess{a}
 
 **From bandits to reinforcement learning.** In reinforcement learning, we make a sequence of decisions. At each step, we're in a state $s$, and we pick an action from the policy, $A \sim \pi(\cdot \mid s)$. Each step is a bandit problem of its own: we see how things turned out after the action that we took, and never find out about the others.
 
-So we do the same thing at every step, with $\pi_a = \pi(a \mid s)$. The reward of an action becomes $\rew{a} = q(s, a)$, the total reward that we expect from there on. We don't see that either, but we do see the return, $\noisy$, which is a noisy reward that's right on average. So we already know what to do with it.
+So we do the same thing at every step, with $\pi_a = \pi(a \mid s)$. The reward of an action becomes $\rew{a} = q(s, a)$, the total reward that we expect from there on. We don't see that, but we do see the return, $\noisy$, which is a noisy reward that's right on average, so we already know what to do with it.
 
 Our guess, $\guess{a}$, can depend on the state, too. The policy gradient just adds up these bandit gradients over the steps.
 
