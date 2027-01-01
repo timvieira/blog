@@ -4,6 +4,11 @@ comments: true
 tags: counterfactual-reasoning, importance-sampling, machine-learning, RL
 status: draft
 
+You take an action, and you see its reward. You never find out what the other actions would have paid. This is called *bandit feedback*.
+
+It would be a lot easier to learn if we could see the reward of every action. So let's fill in the blanks: make up a reward for each action, in a way that's right on average, and then pretend that we saw them all.
+
+<!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
 agent finds themselves remis about a path not taken (<code>#yolo</code>). In
