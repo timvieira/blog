@@ -28,7 +28,7 @@ Say that each action $a$ has a reward, $\rew{a}$, and that we take it with proba
 Here's the recipe: guess the reward of every action, and then correct the guess for the one that we took. If our guesses are $\guess{a}$, then we fill in
 
 $$
-\rhat{a}(A) = \guess{a} + \frac{\rew{a} - \guess{a}}{\pi_a} \, \ind{A = a}
+\rhat{a}(A) = \underbrace{\guess{a} \vphantom{\frac{\rew{a}}{\pi_a}}}_{\class{guess}{\text{guess}}} + \underbrace{\frac{\rew{a} - \guess{a}}{\pi_a} \, \ind{A = a}}_{\text{probabilistic correction}}
 $$
 
 The guesses can be anything, as long as we make them before we see which action we took. They could be a model's predictions, the average reward so far, or just zeros. Why divide by $\pi_a$? We only see this reward a $\pi_a$ fraction of the time, so when we do, the correction has to count $1/\pi_a$ times.
