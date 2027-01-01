@@ -13,6 +13,7 @@ ai: true
 \newcommand{\rew}[1]{\class{real}{r_{#1}}}
 \newcommand{\guess}[1]{\class{guess}{c_{#1}}}
 \newcommand{\base}{\class{guess}{b}}
+\newcommand{\noisy}{\class{real}{R}}
 \newcommand{\total}{\class{real}{\widehat{Q}}}
 \newcommand{\ind}[1]{\boldsymbol{1}[#1]}
 </macros>
@@ -102,14 +103,18 @@ Everything is small enough to work out exactly:
 
 The first three are all right on average, but with zeros, we need 167 samples to be as accurate as a single sample with our guesses. The last one is just as quiet, but it's wrong: here, it's only half of the gradient, no matter how many samples we take.
 
+**What if the rewards are noisy?** Let $\rew{a}$ be the average reward of action $a$, and suppose that we see a noisy reward, $\noisy$, that's right on average. Then, we use $\noisy$ in place of $\rew{a}$:
+
+$$
+\rhat{a}(A, \noisy) = \guess{a} + \frac{\noisy - \guess{a}}{p_a} \, \ind{A = a}
+$$
+
+Everything that we said before still holds. But even a perfect guess, $\guess{a} = \rew{a}$, can't get rid of the noise in $\noisy$.<footnote>If the reward of action $a$ has variance $\sigma_a^2$, then the variance of what we fill in is $\bigl( \frac{1}{p_a} - 1 \bigr) (\rew{a} - \guess{a})^2 + \frac{\sigma_a^2}{p_a}$. A better guess only helps with the first part.</footnote>
+
 **From bandits to reinforcement learning.** In reinforcement learning, we make a sequence of decisions. At each step, we're in a state $s$, and we pick an action from the policy, $A \sim \pi(\cdot \mid s)$. Each step is a bandit problem of its own: we see how things turned out after the action that we took, and never find out about the others.
 
-So we do the same thing at every step, with $p_a = \pi(a \mid s)$. The reward of an action becomes $\rew{a} = q(s, a)$, the total reward that we expect from there on. We don't see that either, but we do see $\total$, the total reward that we actually got, which is right on average. That's good enough, so we use it in place of the reward:
+So we do the same thing at every step, with $p_a = \pi(a \mid s)$. The reward of an action becomes $\rew{a} = q(s, a)$, the total reward that we expect from there on. We don't see that either, but we do see $\total$, the total reward that we actually got. It's a noisy reward that's right on average, so we already know what to do with it.
 
-$$
-\rhat{a}(A, \total) = \guess{a} + \frac{\total - \guess{a}}{p_a} \, \ind{A = a}
-$$
-
-Our guess, $\guess{a}$, can depend on the state, too. Everything that we said before still holds. The policy gradient just adds up these bandit gradients over the steps.
+Our guess, $\guess{a}$, can depend on the state, too. The policy gradient just adds up these bandit gradients over the steps.
 
 For more on learning from rewards that we didn't see, see [Counterfactual Reasoning and Learning from Logged Data](/blog/counterfactual-reasoning-and-learning-from-logged-data/).
