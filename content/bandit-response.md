@@ -1,4 +1,4 @@
-title: Learning from Bandit Feedback
+title: Bandit Feedback: Fill in the Blanks
 date: 2017-11-30
 comments: true
 tags: counterfactual-reasoning, importance-sampling, machine-learning, RL
