@@ -15,7 +15,7 @@ $$
 \widehat{r}_a(A) = \frac{r_a}{p_a} \, 1[A = a]
 $$
 
-This is right on average, for every action $a$ that we might have taken ($p_a > 0$).<footnote>This is the Horvitz–Thompson estimator, for a sample of just one action. It comes up in several posts on this blog: [Estimating Means in a Finite Universe](/blog/estimating-means-in-a-finite-universe/), [Better Sampling with Replacement](/blog/better-sampling-with-replacement/), and [Importance Sampling with Auxiliary Randomness](/blog/importance-sampling-with-auxiliary-randomness/).</footnote> We only see its reward a $p_a$ fraction of the time, so when we do, we count it $1/p_a$ times:
+This is right on average, for every action $a$ that we might have taken ($p_a > 0$).<footnote>This is the Horvitz–Thompson estimator, for a sample of just one action. For more on it, see [Estimating Means in a Finite Universe](/blog/estimating-means-in-a-finite-universe/) and [Better Sampling with Replacement](/blog/better-sampling-with-replacement/).</footnote> We only see its reward a $p_a$ fraction of the time, so when we do, we count it $1/p_a$ times:
 
 $$
 \mathbb{E}_{A \sim p}\left[ \widehat{r}_a(A) \right] = p_a \cdot \frac{r_a}{p_a} = r_a
