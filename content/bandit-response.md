@@ -34,6 +34,20 @@ $$
 
 This is REINFORCE ([Williams, 1992](https://doi.org/10.1007/BF00992696)). It's what you get when you fill in the blanks with zeros.
 
+Zero is a strange guess for a reward that we didn't see. Suppose that we have a better one, $c(a)$, for each action. It could be a model's prediction, or just the average reward so far. Then, we fill in the guess everywhere, and correct it at the action that we took:
+
+$$
+\hat{r}(a) = c(a) + \frac{r(A) - c(A)}{p(A)} \, \mathbb{1}[A = a]
+$$
+
+This is still right on average, for every action, *no matter how bad the guess is*:
+
+$$
+\mathbb{E}_{A \sim p}\left[ \hat{r}(a) \right] = c(a) + p(a) \cdot \frac{r(a) - c(a)}{p(a)} = r(a)
+$$
+
+The only rule is that we have to make the guess before we see which action we took. A good guess makes the correction small, so dividing it by a small $p(A)$ does less damage. The zeros from before are the special case $c(a) = 0$.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
