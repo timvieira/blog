@@ -23,77 +23,59 @@ You take an action, and you see its reward. You never find out what the other ac
 
 It would be a lot easier to learn if we could see the reward of every action. So let's fill in the blanks: make up a reward for each action, in a way that's right on average, and then pretend that we saw them all.
 
-Say that each action $a$ has a reward, $\rew{a}$, and that we take it with probability $p_a$. We draw one action, $A \sim p$, and see its reward, $\rew{A}$. The simplest thing to do is to fill in a zero for every action that we didn't take, and scale up the one that we did:
+Say that each action $a$ has a reward, $\rew{a}$, and that we take it with probability $p_a$. We draw one action, $A \sim p$, and see its reward, $\rew{A}$.
 
-$$
-\rhat{a}(A) = \frac{\rew{a}}{p_a} \, \ind{A = a}
-$$
-
-This is right on average, for every action $a$ that we might have taken ($p_a > 0$).<footnote>This is the Horvitz–Thompson estimator, for a sample of just one action. For more on it, see [Estimating Means in a Finite Universe](/blog/estimating-means-in-a-finite-universe/) and [Better Sampling with Replacement](/blog/better-sampling-with-replacement/).</footnote> We only see its reward a $p_a$ fraction of the time, so when we do, we count it $1/p_a$ times:
-
-$$
-\E_{A \sim p}\bigl[ \rhat{a}(A) \bigr] = p_a \cdot \frac{\rew{a}}{p_a} = \rew{a}
-$$
-
-Now we can pretend that we saw every reward. For example, say that the policy $p$ has parameters $\theta$, and we want to improve its expected reward. If we knew all of the rewards, the gradient would be a sum over actions:
-
-$$
-\grad \, \E_{A \sim p}[\rew{A}] = \sum_a \rew{a} \, \grad p_a
-$$
-
-We don't, so we use $\rhat{a}(A)$ in place of $\rew{a}$. The sum is linear in the rewards, so the result is still right on average. And, since it's zero for every action except the one that we took, only one term is left:
-
-$$
-\sum_a \rhat{a}(A) \, \grad p_a = \frac{\rew{A}}{p_A} \, \grad p_A = \rew{A} \, \grad \log p_A
-$$
-
-This is REINFORCE ([Williams, 1992](https://doi.org/10.1007/BF00992696)). It's what you get when you fill in the blanks with zeros.
-
-Zero is a strange guess for a reward that we didn't see. Suppose that we have a better one, $\guess{a}$, for each action. It could be a model's prediction, or just the average reward so far. Then, we fill in the guess everywhere, and correct it at the action that we took:
+Here's the recipe: guess the reward of every action, and then correct the guess for the one that we took. If our guesses are $\guess{a}$, then we fill in
 
 $$
 \rhat{a}(A) = \guess{a} + \frac{\rew{a} - \guess{a}}{p_a} \, \ind{A = a}
 $$
 
-This is still right on average, for every action, *no matter how bad the guess is*:
-
-$$
-\E_{A \sim p}\bigl[ \rhat{a}(A) \bigr] = \guess{a} + p_a \cdot \frac{\rew{a} - \guess{a}}{p_a} = \rew{a}
-$$
-
-The only rule is that we have to make the guess before we see which action we took. A good guess makes the correction small, so dividing it by a small $p_A$ does less damage. The zeros from before are the special case $\guess{a} = 0$.
+The guesses can be anything, as long as we make them before we see which action we took. They could be a model's predictions, the average reward so far, or just zeros. Why divide by $p_a$? We only see this reward a $p_a$ fraction of the time, so when we do, the correction has to count $1/p_a$ times.
 
 For example, say that the actions are three buttons, ▲, ■ and ●. Each column below is a vector, with one row for each button. We only see one reward, and we fill in the others with our guesses: zeros, the average reward, or a different guess for each button. <span class="real">Real rewards</span> are red, <span class="guess">guesses</span> are blue, and a guess that we've <span class="filled">corrected</span> is purple, here and in the equations.
 
 <div id="bandit-vectors"><p>If we press ●, we see (?, ?, 9). Zeros give us (0, 0, 45), the average gives us (6.4, 6.4, 19.4), and a guess for each button gives us (6, 7, 13). The real rewards are (5, 7, 9).</p></div>
 <script defer src="/blog/js/bandit.js"></script>
 
-So even REINFORCE has an $\class{filled}{\widehat{r}}$. It's just not a very good one.
+**Does it work?** It's right on average, for every action $a$ that we might have taken ($p_a > 0$), *no matter how bad the guesses are*:<footnote>When the guesses are zeros, this is the Horvitz–Thompson estimator, for a sample of just one action. For more on it, see [Estimating Means in a Finite Universe](/blog/estimating-means-in-a-finite-universe/) and [Better Sampling with Replacement](/blog/better-sampling-with-replacement/).</footnote>
 
-**The same guess for every action.** Suppose that our guess is a constant, $\guess{a} = \base$. Plug it into the gradient:
+$$
+\E_{A \sim p}\bigl[ \rhat{a}(A) \bigr] = \guess{a} + p_a \cdot \frac{\rew{a} - \guess{a}}{p_a} = \rew{a}
+$$
+
+But good guesses are still better than bad ones. A good guess makes the correction small, so dividing it by a small $p_A$ does less damage.
+
+**What is it good for?** Now we can pretend that we saw every reward. For example, say that the policy $p$ has parameters $\theta$, and we want to improve its expected reward. If we knew all of the rewards, the gradient would be a sum over actions:
+
+$$
+\grad \, \E_{A \sim p}[\rew{A}] = \sum_a \rew{a} \, \grad p_a
+$$
+
+We don't, so we use $\rhat{a}(A)$ in place of $\rew{a}$. The sum is linear in the rewards, so the result is still right on average:
 
 $$
 \sum_a \rhat{a}(A) \, \grad p_a
-= \base \, \underbrace{\sum_a \grad p_a}_{=\,0} + \frac{\rew{A} - \base}{p_A} \, \grad p_A
-= (\rew{A} - \base) \, \grad \log p_A
+= \sum_a \guess{a} \, \grad p_a + (\rew{A} - \guess{A}) \, \grad \log p_A
 $$
-
-This is REINFORCE with a baseline. The first term vanishes because the probabilities always sum to one, so their gradients sum to zero. In other words, adding a constant to all of the rewards doesn't change the gradient.<footnote>This leads to an easy mistake: fill in the zeros first, and subtract the baseline at the end, $\frac{\rew{a}}{p_a} \, \ind{A = a} - \base$. It looks like a baseline, but it's only a constant shift, so it does nothing. Nothing crashes, and the gradient is still right on average, but it's just as noisy as before. Subtract the baseline *before* dividing by $p_a$.</footnote>
-
-So a baseline is a guess at the rewards that we didn't see.
-
-**A different guess for each action.** Now let the guess depend on the action. This is known as an *action-dependent baseline*. Plug it into the gradient again:
-
-$$
-\sum_a \rhat{a}(A) \, \grad p_a
-= \underbrace{\sum_a \guess{a} \, \grad p_a}_{\text{not zero!}} + (\rew{A} - \guess{A}) \, \grad \log p_A
-$$
-
-The second term looks just like REINFORCE with a baseline, so it's tempting to stop there. But the first term no longer vanishes, and if we leave it out, the gradient is wrong, even on average.
 
 The first term is the gradient that we would get if our guesses were the truth. The second term corrects it, using the one reward that we actually saw.
 
-**Isn't that sum expensive?** It can be, but it only costs computation, not data. We know $p$, and we made up $\class{guess}{c}$, so we can evaluate every term without trying a single action.
+Any guesses will do, but a few choices have names.
+
+**Zeros.** If $\guess{a} = 0$, then the first term is zero, and we're left with $\rew{A} \, \grad \log p_A$. This is REINFORCE ([Williams, 1992](https://doi.org/10.1007/BF00992696)). So even REINFORCE has an $\class{filled}{\widehat{r}}$. It's just not a very good one.
+
+**The same guess for every action.** If $\guess{a} = \base$, then the first term is still zero:
+
+$$
+\sum_a \base \, \grad p_a = \base \, \grad \sum_a p_a = \base \, \grad 1 = 0
+$$
+
+The probabilities always sum to one, so adding a constant to all of the rewards doesn't change the gradient.<footnote>This leads to an easy mistake: fill in the zeros first, and subtract the baseline at the end, $\frac{\rew{a}}{p_a} \, \ind{A = a} - \base$. It looks like a baseline, but it's only a constant shift, so it does nothing. Nothing crashes, and the gradient is still right on average, but it's just as noisy as before. Subtract the baseline *before* dividing by $p_a$.</footnote> We're left with $(\rew{A} - \base) \, \grad \log p_A$, which is REINFORCE with a baseline. So a baseline is a guess at the rewards that we didn't see.
+
+**A different guess for each action.** This is known as an *action-dependent baseline*, and now the first term is *not* zero. It's tempting to leave it out, since we didn't need it in the other two cases, and the second term looks just like REINFORCE with a baseline. But then the gradient is wrong, even on average.
+
+**Isn't the first term expensive?** It can be, since it sums over all of the actions. But it only costs computation, not data. We know $p$, and we made up $\class{guess}{c}$, so we can evaluate every term without trying a single action.
 
 If there are too many actions to sum over, we can estimate the first term by sampling. Draw some imaginary actions from $p$, and score them with our guess instead of the real reward:
 
