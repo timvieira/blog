@@ -56,26 +56,9 @@ $$
 = \big( r(A) - b \big) \, \nabla_\theta \log p(A)
 $$
 
-This is REINFORCE with a baseline. The first term vanishes because the probabilities always sum to one, so their gradients sum to zero. In other words, adding a constant to all of the rewards doesn't change the gradient.
+This is REINFORCE with a baseline. The first term vanishes because the probabilities always sum to one, so their gradients sum to zero. In other words, adding a constant to all of the rewards doesn't change the gradient.<footnote>This leads to an easy mistake: fill in the zeros first, and subtract the baseline at the end, $\frac{r(A)}{p(A)} \, \mathbb{1}[A = a] - b$. It looks like a baseline, but it's only a constant shift, so it does nothing. Nothing crashes, and the gradient is still right on average, but it's just as noisy as before. Subtract the baseline *before* dividing by $p(A)$.</footnote>
 
 So a baseline is a guess at the rewards that we didn't see.
-
-<details class="derivation">
-<summary>An easy mistake: a baseline that does nothing</summary>
-
-It's easy to get the order of operations wrong. Suppose that we fill in the zeros first, and subtract the baseline at the end:
-
-$$
-\hat{r}_{\text{oops}}(a) = \frac{r(A)}{p(A)} \, \mathbb{1}[A = a] - b
-$$
-
-It looks like a baseline, but we just saw that adding a constant to all of the rewards doesn't change the gradient. So this is REINFORCE *without* a baseline, for any $b$.
-
-This bug is hard to notice. The gradient is still right on average, and nothing crashes. It's just as noisy as it was before.
-
-The fix is to subtract the baseline *before* dividing by $p(A)$.
-
-</details>
 
 <!-- Tim's original notes, to be worked through, start here. -->
 
