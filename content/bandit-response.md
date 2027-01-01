@@ -21,6 +21,9 @@ ai: true
 
 You take an action, and you see its reward. You never find out what the other actions would have paid. This is called *bandit feedback*.
 
+<div id="bandit-doors">A critter opens one of three doors, and is happy with the reward behind it. Then it wonders what was behind the other two. Whenever it looks away from one of them, somebody peeks out.</div>
+<script defer src="/blog/js/bandit-doors.js"></script>
+
 It would be a lot easier to learn if we could see the reward of every action. So let's fill in the blanks: make up a reward for each action, in a way that's right on average, and then pretend that we saw them all.
 
 Say that each action $a$ has a reward, $\rew{a}$, and that we take it with probability $\pi_a$. We draw one action, $A \sim \pi$, and see its reward, $\rew{A}$.
