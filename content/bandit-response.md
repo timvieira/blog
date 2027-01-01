@@ -3,6 +3,7 @@ date: 2017-11-30
 comments: true
 tags: counterfactual-reasoning, importance-sampling, machine-learning, RL
 status: draft
+ai: true
 
 You take an action, and you see its reward. You never find out what the other actions would have paid. This is called *bandit feedback*.
 
