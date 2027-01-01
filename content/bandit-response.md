@@ -31,7 +31,7 @@ $$
 \rhat{a}(A) = \underbrace{\guess{a} \vphantom{\frac{\rew{a}}{\pi_a}}}_{\class{guess}{\text{guess}}} + \underbrace{\frac{\rew{a} - \guess{a}}{\pi_a} \, \ind{A = a}}_{\text{probabilistic correction}}
 $$
 
-The guesses can be anything, as long as we make them before we see which action we took. They could be a model's predictions, the average reward so far, or just zeros. Why divide by $\pi_a$? We only see this reward a $\pi_a$ fraction of the time, so when we do, the correction has to count $1/\pi_a$ times.
+The guesses can be anything, as long as we make them before we see which action we took.<footnote>Formally, the guesses have to be [*predictable*](https://en.wikipedia.org/wiki/Predictable_process): they can depend on anything that happened before we drew the action, such as earlier actions and their rewards, but not on the action itself or its reward.</footnote> They could be a model's predictions, the average reward so far, or just zeros. Why divide by $\pi_a$? We only see this reward a $\pi_a$ fraction of the time, so when we do, the correction has to count $1/\pi_a$ times.
 
 For example, say that the actions are three buttons, ▲, ■ and ●. Each column below is a vector, with one row for each button. We only see one reward, and we fill in the others with our guesses: zeros, the average reward, or a different guess for each button. <span class="real">Real rewards</span> are red, <span class="guess">guesses</span> are blue, and a guess that we've <span class="filled">corrected</span> is purple, here and in the equations.
 
