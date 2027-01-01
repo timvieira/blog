@@ -91,7 +91,7 @@ This adds some noise, but imaginary actions are usually a lot cheaper than real 
 | Reward, $\rew{a}$ | <span class="real">5</span> | <span class="real">7</span> | <span class="real">9</span> |
 | Guess, $\guess{a}$ | <span class="guess">6</span> | <span class="guess">7</span> | <span class="guess">8</span> |
 
-Everything is small enough to work out exactly:
+Everything is small enough to work out exactly (the variance is the total over the three logits):
 
 | How we fill in the blanks | Gradient, on average | Variance | Samples needed |
 |---|---|---|---|
