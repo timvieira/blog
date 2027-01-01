@@ -26,5 +26,7 @@ tags: sampling, importance-sampling, statistics, notebook, variance-reduction, p
 
 </details>
 
-**How this post was made.** This post started as a notebook of mine, and was written with extensive help from
+## How this post was made
+
+This post started as a notebook of mine, and was written with help from
 [Claude](https://claude.ai). The main idea and the final editorial decisions are mine.
