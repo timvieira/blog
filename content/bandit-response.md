@@ -75,9 +75,7 @@ The probabilities always sum to one, so adding a constant to all of the rewards 
 
 **A different guess for each action.** This is known as an *action-dependent baseline*, and now the first term is *not* zero. It's tempting to leave it out, since we didn't need it in the other two cases, and the second term looks just like REINFORCE with a baseline. But then the gradient is wrong, even on average.
 
-**Isn't the first term expensive?** It can be, since it sums over all of the actions. But it only costs computation, not data. We know $p$, and we made up $\class{guess}{c}$, so we can evaluate every term without trying a single action.
-
-If there are too many actions to sum over, we can estimate the first term by sampling. Draw some imaginary actions from $p$, and score them with our guess instead of the real reward:
+**Computing the first term.** The first term doesn't need any more data: we know $p$, and we made up $\class{guess}{c}$. If there are too many actions to sum over, we can estimate it by sampling. Draw some imaginary actions from $p$, and score them with our guess instead of the real reward:
 
 $$
 \sum_a \guess{a} \, \grad p_a \approx \frac{1}{K} \sum_{k=1}^K \guess{A_k} \, \grad \log p_{A_k}, \qquad A_1, \ldots, A_K \simiid p
