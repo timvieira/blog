@@ -81,6 +81,16 @@ $$
 
 This adds some noise, but imaginary actions are usually a lot cheaper than real ones, so we can take many of them.
 
+**From bandits to reinforcement learning.** In reinforcement learning, we make a sequence of decisions. At each step, we're in a state $s$, and we pick an action from the policy, $A \sim \pi(\cdot \mid s)$. Each step is a bandit problem of its own: we see how things turned out after the action that we took, and never find out about the others.
+
+So we do the same thing at every step. The reward of an action becomes $q(s, a)$, the total reward that we expect from there on. We don't see that either, but we do see $\hat{q}$, the total reward that we actually got, which is right on average. That's good enough, so we use it in place of the reward:
+
+$$
+\hat{r}(s, a) = c(s, a) + \frac{\hat{q} - c(s, A)}{\pi(A \mid s)} \, \mathbb{1}[A = a]
+$$
+
+Everything that we said before still holds. The policy gradient just adds up these bandit gradients over the steps.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
