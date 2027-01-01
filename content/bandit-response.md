@@ -20,6 +20,20 @@ $$
 \mathbb{E}_{A \sim p}\left[ \hat{r}(a) \right] = p(a) \cdot \frac{r(a)}{p(a)} = r(a)
 $$
 
+Now we can pretend that we saw every reward. For example, say that the policy $p$ has parameters $\theta$, and we want to improve its expected reward. If we knew all of the rewards, the gradient would be a sum over actions:
+
+$$
+\nabla_\theta \, \mathbb{E}_{A \sim p}\left[ r(A) \right] = \sum_a r(a) \, \nabla_\theta \, p(a)
+$$
+
+We don't, so we use $\hat{r}$ in place of $r$. The sum is linear in the rewards, so the result is still right on average. And, since $\hat{r}$ is zero everywhere except at the action that we took, only one term is left:
+
+$$
+\sum_a \hat{r}(a) \, \nabla_\theta \, p(a) = \frac{r(A)}{p(A)} \, \nabla_\theta \, p(A) = r(A) \, \nabla_\theta \log p(A)
+$$
+
+This is REINFORCE ([Williams, 1992](https://doi.org/10.1007/BF00992696)). It's what you get when you fill in the blanks with zeros.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
