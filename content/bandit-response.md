@@ -52,7 +52,7 @@ $$
 \grad \, \E_{A \sim \pi}[\rew{A}] = \sum_a \rew{a} \, \grad \pi_a
 $$
 
-We don't, so we use $\rhat{a}(A)$ in place of $\rew{a}$. The sum is linear in the rewards, so the result is still right on average:
+We don't, so we use $\rhat{a}(A)$ in place of $\rew{a}$. The sum is linear in the rewards, so the result is still right on average. Since $\grad \pi_A / \pi_A = \grad \log \pi_A$, it simplifies to
 
 $$
 \sum_a \rhat{a}(A) \, \grad \pi_a
