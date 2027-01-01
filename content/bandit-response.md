@@ -48,6 +48,18 @@ $$
 
 The only rule is that we have to make the guess before we see which action we took. A good guess makes the correction small, so dividing it by a small $p(A)$ does less damage. The zeros from before are the special case $c(a) = 0$.
 
+**The same guess for every action.** Suppose that our guess is a constant, $c(a) = b$. Plug it into the gradient:
+
+$$
+\sum_a \hat{r}(a) \, \nabla_\theta \, p(a)
+= b \underbrace{\sum_a \nabla_\theta \, p(a)}_{=\,0} + \frac{r(A) - b}{p(A)} \, \nabla_\theta \, p(A)
+= \big( r(A) - b \big) \, \nabla_\theta \log p(A)
+$$
+
+This is REINFORCE with a baseline. The first term vanishes because the probabilities always sum to one, so their gradients sum to zero. In other words, adding a constant to all of the rewards doesn't change the gradient.
+
+So a baseline is a guess at the rewards that we didn't see.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
