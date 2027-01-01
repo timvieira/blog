@@ -91,6 +91,8 @@ $$
 
 Everything that we said before still holds. The policy gradient just adds up these bandit gradients over the steps.
 
+For more on learning from rewards that we didn't see, see [Counterfactual Reasoning and Learning from Logged Data](/blog/counterfactual-reasoning-and-learning-from-logged-data/).
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
