@@ -1,5 +1,5 @@
 title: Importance Sampling with Auxiliary Randomness
-date: 2026-04-06
+date: 2026-12-31
 comments: true
 status: draft
 ai: true
