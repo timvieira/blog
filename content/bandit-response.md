@@ -82,6 +82,25 @@ $$
 
 This adds some noise, but imaginary actions are usually a lot cheaper than real ones, so we can take many of them.
 
+**How much does a good guess help?** Let's try a tiny example, with three actions. Our policy is a softmax, and we want the gradient with respect to its logits. Our guesses have the actions in the right order, but two of them are off by one:
+
+| Action | 1 | 2 | 3 |
+|---|---|---|---|
+| Probability, $p(a)$ | 0.5 | 0.3 | 0.2 |
+| Reward, $r(a)$ | 5 | 7 | 9 |
+| Guess, $c(a)$ | 6 | 7 | 8 |
+
+Everything is small enough to work out exactly:
+
+| How we fill in the blanks | Gradient, on average | Variance | Samples needed |
+|---|---|---|---|
+| Zeros | $(-0.70, 0.18, 0.52)$ | 31.3 | 167 |
+| The average reward, 6.4 | $(-0.70, 0.18, 0.52)$ | 0.99 | 5.3 |
+| A guess for each action | $(-0.70, 0.18, 0.52)$ | 0.19 | 1 |
+| Same, without the first term | $(-0.35, 0.09, 0.26)$ | 0.19 | never gets there |
+
+The first three are all right on average, but with zeros, we need 167 samples to be as accurate as a single sample with our guesses. The last one is just as quiet, but it's wrong: here, it's only half of the gradient, no matter how many samples we take.
+
 **From bandits to reinforcement learning.** In reinforcement learning, we make a sequence of decisions. At each step, we're in a state $s$, and we pick an action from the policy, $A \sim \pi(\cdot \mid s)$. Each step is a bandit problem of its own: we see how things turned out after the action that we took, and never find out about the others.
 
 So we do the same thing at every step. The reward of an action becomes $q(s, a)$, the total reward that we expect from there on. We don't see that either, but we do see $\hat{q}$, the total reward that we actually got, which is right on average. That's good enough, so we use it in place of the reward:
