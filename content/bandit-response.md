@@ -8,6 +8,18 @@ You take an action, and you see its reward. You never find out what the other ac
 
 It would be a lot easier to learn if we could see the reward of every action. So let's fill in the blanks: make up a reward for each action, in a way that's right on average, and then pretend that we saw them all.
 
+Say that we picked our action at random, $A \sim p$, and saw its reward, $r(A)$. The simplest thing to do is to fill in a zero for every action that we didn't take, and scale up the one that we did:
+
+$$
+\hat{r}(a) = \frac{r(A)}{p(A)} \, \mathbb{1}[A = a]
+$$
+
+This is right on average, for every action $a$ that we might have taken ($p(a) > 0$). We only see its reward a $p(a)$ fraction of the time, so when we do, we count it $1/p(a)$ times:
+
+$$
+\mathbb{E}_{A \sim p}\left[ \hat{r}(a) \right] = p(a) \cdot \frac{r(a)}{p(a)} = r(a)
+$$
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
