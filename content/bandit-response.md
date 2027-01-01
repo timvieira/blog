@@ -6,7 +6,7 @@ status: draft
 ai: true
 
 <macros>
-\newcommand{\E}{\operatorname{\mathbb{E}}}
+\newcommand{\E}{\operatorname*{\mathbb{E}}}
 \newcommand{\simiid}[0]{\overset{\tiny\text{i.i.d.}}{\sim}}
 \newcommand{\grad}{\nabla_{\theta}}
 \newcommand{\rhat}{\widehat{r}}
