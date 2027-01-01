@@ -71,6 +71,16 @@ The second term looks just like REINFORCE with a baseline, so it's tempting to s
 
 The first term is the gradient that we would get if our guesses were the truth. The second term corrects it, using the one reward that we actually saw.
 
+**Isn't that sum expensive?** It can be, but it only costs computation, not data. We know $p$, and we made up $c$, so we can evaluate every term without trying a single action.
+
+If there are too many actions to sum over, we can estimate the first term by sampling. Draw some imaginary actions from $p$, and score them with our guess instead of the real reward:
+
+$$
+\sum_a c(a) \, \nabla_\theta \, p(a) \approx \frac{1}{K} \sum_{k=1}^K c(A_k) \, \nabla_\theta \log p(A_k), \qquad A_1, \ldots, A_K \overset{\text{i.i.d.}}{\sim} p
+$$
+
+This adds some noise, but imaginary actions are usually a lot cheaper than real ones, so we can take many of them.
+
 <!-- Tim's original notes, to be worked through, start here. -->
 
 At the heart of reinforcement learning lies the Robert Frost dilemma where an
