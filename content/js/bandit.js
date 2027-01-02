@@ -32,8 +32,9 @@ R.forEach((_, a) => {
   g.addEventListener('mousedown', e => e.preventDefault()); g.addEventListener('click', () => press(a));
   g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(a); } }); });
 const critter = el('g', { style: 'pointer-events:none' });
-el('path', { d: 'M-5 -8V0M5 -8V0', stroke: INK, 'stroke-width': 2, 'stroke-linecap': 'round' }, critter); el('path', { d: 'M-12 -6V-17A12 12 0 0 1 12 -17V-6Z', fill: INK }, critter);
-[-4.6, 4.6].forEach(x => { el('circle', { cx: x, cy: -17, r: 3.7, fill: '#fff' }, critter); el('circle', { cx: x + 1.4, cy: -16.6, r: 1.7, fill: INK }, critter); });
+el('path', { d: 'M-5 -8V0M5 -8V0', stroke: INK, 'stroke-width': 2, 'stroke-linecap': 'round' }, critter); el('path', { d: 'M-12 -5V-23A12 12 0 0 1 12 -23V-5Z', fill: INK }, critter);
+[-4.6, 4.6].forEach(x => { el('circle', { cx: x, cy: -23, r: 3.7, fill: '#fff' }, critter); el('circle', { cx: x + 1.4, cy: -22.6, r: 1.7, fill: INK }, critter); });
+critter.append(text('π', 0, -8, 14, { fill: '#fff', 'font-style': 'italic', 'font-weight': 'bold' }));   // the policy's jersey
 const place = y => critter.setAttribute('transform', `translate(24 ${y + 32})`), tint = (c, s) => `<span style="color:${c}">${s}</span>`, sub = s => `<i>${s}<sub>A</sub></i>`;
 function show(stage) {   // 0: in the air, 1: we see the reward, 2: the guesses are corrected
   R.forEach((r, a) => {
