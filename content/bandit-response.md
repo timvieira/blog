@@ -21,7 +21,7 @@ ai: true
 
 You take an action, and you see its reward. You never find out what the other actions would have paid. This is called *bandit feedback*.
 
-<div id="bandit-doors">A critter opens one of three doors and runs off with the prize, and eats it. Then it wonders what it could have had behind the other two.</div>
+<div id="bandit-doors">A critter opens one of three doors, takes the prize to a table, and eats it. Then it wonders what it could have had behind the other two.</div>
 <script defer src="/blog/js/bandit-doors.js"></script>
 
 It would be a lot easier to learn if we could see the reward of every action. So let's fill in the blanks: make up a reward for each action, in a way that's right on average, and then pretend that we saw them all.

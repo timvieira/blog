@@ -1,4 +1,4 @@
-// The opening of "Bandit Feedback: Fill in the Blanks": a critter opens one of three doors, runs off with the prize, eats it, and then wonders what it could have
+// The opening of "Bandit Feedback: Fill in the Blanks": a critter opens one of three doors, takes the prize to a table, eats it, and then wonders what it could have
 // had. Real prizes are red and imagined ones blue, like the rewards and the guesses in the post. While it thinks about one door, somebody peeks out of the
 // other. Moves only while on screen; a tap pauses it. No libraries.
 (() => {
@@ -10,7 +10,7 @@ Object.assign(root.style, { maxWidth: '460px', margin: '1.6em auto 2em', clear: 
 canvas.style.cssText = 'display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation';
 canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', root.textContent.trim()); root.replaceChildren(canvas);
 const D = Math.max(2, window.devicePixelRatio || 1); canvas.width = W * D; canvas.height = H * D;
-let A = 1, B = 1, edge = 1, t = still ? .68 : 0, play = !still, seen = false, last, raf = 0;
+let A = 1, B = 1, t = still ? .68 : 0, play = !still, seen = false, last, raf = 0;
 const ease = x => (x = Math.max(0, Math.min(1, x)), x * x * (3 - 2 * x)), bump = (a, b, w) => ease((t - a) / w) * (1 - ease((t - b) / w));
 function shape(i, x, y, s) { g.beginPath(); if (i === 0) { g.moveTo(x, y - s); g.lineTo(x + s * 1.08, y + s * .85); g.lineTo(x - s * 1.08, y + s * .85); } else if (i === 1) g.rect(x - s * .88, y - s * .88, s * 1.76, s * 1.76); else g.arc(x, y, s, 0, 7); g.closePath(); g.fill(); }
 function eye(x, y, dx, dy, r = 4.6) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(x + dx * r * .45, y + dy * r * .45, r * .48, 0, 7); g.fill(); }
@@ -40,31 +40,37 @@ function door(i, open, peek) {
   g.fillStyle = YELLOW; g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x, DT); g.lineTo(x + w, DT + skew); g.lineTo(x + w, DB); g.lineTo(x, DB); g.closePath(); g.fill(); g.stroke();
   g.save(); g.translate(x, 0); g.scale(w / DW, 1); g.fillStyle = INK; shape(i, DW / 2, DT + 30 + skew * .5, 11); g.fillStyle = CARD; g.beginPath(); g.arc(DW - 10, DT + 54 + skew * .5, 3.6, 0, 7); g.fill(); g.restore();
   g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(x, DT, DW, h); }
+const TABLE = GROUND - 27, SEAT = GROUND - 22;
+function furniture() {   // a table with a cloth and a plate, and a stool
+  g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round'; g.lineWidth = 2.6; g.beginPath(); for (const [a, b] of [[247, 247], [285, 285]]) { g.moveTo(a, TABLE); g.lineTo(b, GROUND); } g.moveTo(299, SEAT); g.lineTo(296, GROUND); g.moveTo(311, SEAT); g.lineTo(314, GROUND); g.stroke();
+  const cloth = new Path2D(`M240 ${TABLE}H292V${TABLE + 8}Q287.7 ${TABLE + 13} 283.3 ${TABLE + 8}T274.7 ${TABLE + 8}T266 ${TABLE + 8}T257.3 ${TABLE + 8}T248.7 ${TABLE + 8}T240 ${TABLE + 8}Z`); g.fillStyle = CARD; g.fill(cloth); g.lineWidth = 1.8; g.stroke(cloth);
+  g.fillStyle = YELLOW; g.beginPath(); g.rect(293, SEAT, 24, 4); g.fill(); g.stroke(); g.fillStyle = CARD; g.beginPath(); g.ellipse(266, TABLE - 1, 17, 2.6, 0, 0, 7); g.fill(); g.lineWidth = 1.4; g.stroke(); }
 function draw() {
   g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); g.translate(0, -22);
   const q = [0, 1, 2].filter(i => i !== A), open = bump(.09, .29, .035), think = [bump(.62, .75, .015), bump(.78, .91, .015)], nice = B > 0, pleased = (t > .13 && t < .22) || (t > .55 && t < .6), happy = nice && pleased, meh = !nice && t > .13 && t < .6;
   for (const i of [0, 1, 2]) door(i, open, i === q[0] ? think[1] : i === q[1] ? think[0] : 0);
   g.fillStyle = INK; g.fillRect(14, DB, W - 28, 3); g.fillRect(14, GROUND, W - 28, 3);
-  // in from the edge, across to the far side with the prize, and off again once it's eaten
-  const side = A === 2 ? -1 : 1, off = side > 0 ? W + 26 : -26, spot = side > 0 ? W - 42 : 42, from = edge > 0 ? W + 26 : -26, eating = t > .385 && t < .545, chew = eating ? Math.abs(Math.sin((t - .385) / .04 * Math.PI)) : 0;
+  furniture();
+  // in from the left, over to the table with the prize, and off to the right once it has eaten and wondered
+  const side = 1, off = W + 26, spot = 305, from = -26, sit = ease((t - .33) / .03) * (1 - ease((t - .925) / .02)), eating = t > .385 && t < .545, chew = eating ? Math.abs(Math.sin((t - .385) / .04 * Math.PI)) : 0;
   const x = (t < .08 ? from + (DX[A] - from) * ease(t / .08) : t < .25 ? DX[A] : t < .93 ? DX[A] + (spot - DX[A]) * ease((t - .25) / .1) : spot + (off - spot) * ease((t - .93) / .065)) - side * 5 * chew;
-  const running = t < .08 || (t > .25 && t < .35) || t > .93, y = GROUND - (running ? Math.abs(Math.sin(t * 225)) * 5 : happy ? Math.abs(Math.sin((t - .13) / .045 * Math.PI)) * 12 : 0);
+  const running = t < .08 || (t > .25 && t < .35) || t > .93, y = GROUND - 15 * sit - (running ? Math.abs(Math.sin(t * 225)) * 5 : happy ? Math.abs(Math.sin((t - .13) / .045 * Math.PI)) * 12 : 0);
   const k = think[1] > think[0] ? 1 : 0, s = think[k];
-  if (t >= .22 && t < .545) {   // the prize goes from the door to its head, and then to the ground, where it loses a bite with every chew
+  if (t >= .22 && t < .545) {   // the prize goes from the door to its head, and then to the plate, where it loses a bite with every chew
     const up = ease((t - .22) / .03), down = ease((t - .35) / .03), px = DX[A] + 6 + (x - DX[A] - 6) * up; g.save();
-    if (down > 0) g.translate(spot - side * 34 * down, GROUND - 1 - 43 * (1 - down)); else g.translate(px, DB - 4 + (y - 44 - DB + 4) * up);
+    if (down > 0) g.translate(spot + (266 - spot) * down, (y - 44) * (1 - down) + (TABLE - 2) * down); else g.translate(px, DB - 4 + (y - 44 - DB + 4) * up);
     g.scale(1 - .2 * up, 1 - .2 * up);
     [[3, -56, 21], [15, -32, 18], [-9, -36, 18], [14, -8, 18]].forEach(([bx, by, r], n) => { if (t < .405 + n * .04) return; const hole = new Path2D(); hole.rect(-60, -90, 120, 120); hole.arc(side * bx, by, r, 0, 7); g.clip(hole, 'evenodd'); });
     prize(B); g.restore(); }
-  if (eating) for (let n = 0; n < 5; n++) { const c = ((t - .385) / .04 + n * .37) % 1; g.fillStyle = !nice ? GREEN : n % 2 ? RED : YELLOW; g.beginPath(); g.arc(spot - side * (20 + (n - 2) * 9 * c), GROUND - 16 - 22 * c + 36 * c * c, 1.7, 0, 7); g.fill(); }
+  if (eating) for (let n = 0; n < 5; n++) { const c = ((t - .385) / .04 + n * .37) % 1; g.fillStyle = !nice ? GREEN : n % 2 ? RED : YELLOW; g.beginPath(); g.arc(spot - side * (20 + (n - 2) * 9 * c), TABLE - 14 - 20 * c + 34 * c * c, 1.7, 0, 7); g.fill(); }
   if (s > .05) {
-    const cx = x - side * 82, cy = GROUND - 51; g.save(); g.globalAlpha = s; g.fillStyle = CARD; g.strokeStyle = INK; g.lineWidth = 1.6;
-    for (const [d, h, r] of [[21, 30, 2.6], [29, 37, 3.8]]) { g.beginPath(); g.arc(x - side * d, GROUND - h, r, 0, 7); g.fill(); g.stroke(); }
+    const cx = x - side * 82, cy = GROUND - 68; g.save(); g.globalAlpha = s; g.fillStyle = CARD; g.strokeStyle = INK; g.lineWidth = 1.6;
+    for (const [d, h, r] of [[20, 47, 2.6], [30, 52, 3.8]]) { g.beginPath(); g.arc(x - side * d, GROUND - h, r, 0, 7); g.fill(); g.stroke(); }
     g.beginPath(); g.ellipse(cx, cy, 47, 30, 0, 0, 7); g.fill(); g.stroke();
     g.fillStyle = INK; shape(q[k], cx - 27, cy + 1, 7.5); g.font = 'bold 21px Georgia,serif'; g.textAlign = 'center'; g.fillText('?', cx + 29, cy + 8);
     g.translate(cx + 1, cy + 22); g.scale(.8, .8); prize((q[k] + 1 + Math.floor((t - (k ? .78 : .62)) / .049)) % 3, false); g.restore(); }
   critter(x, y, running ? Math.sign((t < .08 ? DX[A] : t > .93 ? off : spot) - x) : s > .5 || (t > .35 && t < .55) ? -side : 0, s > .5 ? -.7 : t < .13 ? -.9 : t > .35 && t < .55 ? .4 : 0, happy, chew, meh); }
-function next() { edge = A === 2 ? -1 : 1; const u = Math.random(); let a = u < P[0] ? 0 : u < P[0] + P[1] ? 1 : 2; A = a === A ? (a + 1) % 3 : a; const v = Math.random(), o = ODDS[A]; B = v < o[0] ? 0 : v < o[0] + o[1] ? 1 : 2; t = 0; }
+function next() { const u = Math.random(); let a = u < P[0] ? 0 : u < P[0] + P[1] ? 1 : 2; A = a === A ? (a + 1) % 3 : a; const v = Math.random(), o = ODDS[A]; B = v < o[0] ? 0 : v < o[0] + o[1] ? 1 : 2; t = 0; }
 function step(now) { raf = 0; if (!play || !seen) return; t += Math.min(.05, (now - (last ?? now)) / 1000) / 13; last = now; if (t >= 1) next(); draw(); raf = requestAnimationFrame(step); }
 const go = () => { last = undefined; if (!raf && play && seen) raf = requestAnimationFrame(step); };
 canvas.addEventListener('click', () => { play = !play; go(); });
