@@ -7,7 +7,6 @@ ai: true
 
 <macros>
 \newcommand{\E}{\operatorname*{\mathbb{E}}}
-\newcommand{\simiid}[0]{\overset{\tiny\text{i.i.d.}}{\sim}}
 \newcommand{\grad}{\nabla_{\theta}}
 \newcommand{\rhat}[1]{\class{filled}{\widehat{r}_{#1}}}
 \newcommand{\rew}[1]{\class{real}{r_{#1}}}
@@ -76,15 +75,7 @@ $$
 
 The probabilities always sum to one, so adding a constant to all of the rewards doesn't change the gradient.<footnote>This leads to an easy mistake: fill in the zeros first, and subtract the baseline at the end, $\frac{\noisy}{\pi_a} \, \ind{A = a} - \base$. It looks like a baseline, but it's only a constant shift, so it does nothing. Nothing crashes, and the gradient is still right on average, but it's just as noisy as before. Subtract the baseline *before* dividing by $\pi_a$.</footnote> We're left with $(\noisy - \base) \, \grad \log \pi_A$, which is REINFORCE with a baseline. So a baseline is a guess at the rewards that we didn't see.
 
-**A different guess for each action.** This is known as an *action-dependent baseline*, and now the first term is *not* zero. It's tempting to leave it out, since we didn't need it in the other two cases, and the second term looks just like REINFORCE with a baseline. But then the gradient is wrong, even on average.
-
-**Computing the first term.** The first term doesn't need any more data: we know $\pi$, and we made up $\class{guess}{b}$. If there are too many actions to sum over, we can estimate it by sampling. Draw some imaginary actions from $\pi$, and score them with our guess instead of the real reward:
-
-$$
-\sum_a \guess{a} \, \grad \pi_a \approx \frac{1}{K} \sum_{k=1}^K \guess{A_k} \, \grad \log \pi_{A_k}, \qquad A_1, \ldots, A_K \simiid \pi
-$$
-
-This adds some noise, but imaginary actions are usually a lot cheaper than real ones, so we can take many of them.
+**A different guess for each action.** This is known as an *action-dependent baseline*, and now the first term is *not* zero.<footnote>If there are too many actions to sum over, we can estimate the first term by sampling. Draw some imaginary actions from $\pi$, and average $\guess{a} \, \grad \log \pi_a$ over them. This doesn't need any more real rewards, because we made up the guesses.</footnote> It's tempting to leave it out, since we didn't need it in the other two cases, and the second term looks just like REINFORCE with a baseline. But then the gradient is wrong, even on average.
 
 **How much does a good guess help?** Let's go back to our three buttons. Our policy is a softmax, and we want the gradient with respect to its logits. Our guesses have the buttons in the right order, but two of them are off by one:
 
