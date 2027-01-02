@@ -43,7 +43,7 @@ function show(stage) {   // 0: in the air, 1: we see the reward, 2: the guesses 
     G.forEach((g, k) => { const fix = hit && stage > 1, e = cells[k + 1][a]; e.textContent = num(fix ? g[a] + (seen - g[a]) / P[a] : g[a]); e.setAttribute('fill', fix ? MIX : BLUE); e.setAttribute('font-weight', fix ? 'bold' : 'normal'); }); });
   band.setAttribute('y', TOP + A * ROW + .5); band.style.opacity = stage ? 1 : 0; sums.style.visibility = stage > 1 ? 'visible' : 'hidden';
   if (stage > 1) sums.innerHTML = `<div><i>A</i> = <span role="img" aria-label="${KEY[A]}">${SHAPE[A]}</span>, which we press with probability ${sub('π')} = ${P[A]}</div>
-    <div class="grid"><span></span><span>${tint(BLUE, sub('c'))} + (${tint(RED, '<i>R</i>')} − ${tint(BLUE, sub('c'))}) / ${sub('π')}</span>${G.map((g, k) => `<span>${NAMES[k]}</span><span>${tint(BLUE, num(g[A]))} + (${tint(RED, seen)} − ${tint(BLUE, num(g[A]))}) / ${P[A]} = <b>${tint(MIX, num(g[A] + (seen - g[A]) / P[A]))}</b></span>`).join('')}</div>`; }
+    <div class="grid"><span></span><span>${tint(BLUE, sub('b'))} + (${tint(RED, '<i>R</i>')} − ${tint(BLUE, sub('b'))}) / ${sub('π')}</span>${G.map((g, k) => `<span>${NAMES[k]}</span><span>${tint(BLUE, num(g[A]))} + (${tint(RED, seen)} − ${tint(BLUE, num(g[A]))}) / ${P[A]} = <b>${tint(MIX, num(g[A] + (seen - g[A]) / P[A]))}</b></span>`).join('')}</div>`; }
 function press(a) {
   if (busy) return; const from = A; A = a; seen = R[a] + (Math.random() < .5 ? -1 : 1); if (still) { place(TOP + A * ROW); show(2); return; }
   busy = true; show(0); let t0;

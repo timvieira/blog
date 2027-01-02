@@ -11,7 +11,7 @@ ai: true
 \newcommand{\grad}{\nabla_{\theta}}
 \newcommand{\rhat}[1]{\class{filled}{\widehat{r}_{#1}}}
 \newcommand{\rew}[1]{\class{real}{r_{#1}}}
-\newcommand{\guess}[1]{\class{guess}{c_{#1}}}
+\newcommand{\guess}[1]{\class{guess}{b_{#1}}}
 \newcommand{\base}{\class{guess}{b}}
 \newcommand{\noisy}{\class{real}{R}}
 \newcommand{\ind}[1]{\boldsymbol{1}[#1]}
@@ -78,7 +78,7 @@ The probabilities always sum to one, so adding a constant to all of the rewards 
 
 **A different guess for each action.** This is known as an *action-dependent baseline*, and now the first term is *not* zero. It's tempting to leave it out, since we didn't need it in the other two cases, and the second term looks just like REINFORCE with a baseline. But then the gradient is wrong, even on average.
 
-**Computing the first term.** The first term doesn't need any more data: we know $\pi$, and we made up $\class{guess}{c}$. If there are too many actions to sum over, we can estimate it by sampling. Draw some imaginary actions from $\pi$, and score them with our guess instead of the real reward:
+**Computing the first term.** The first term doesn't need any more data: we know $\pi$, and we made up $\class{guess}{b}$. If there are too many actions to sum over, we can estimate it by sampling. Draw some imaginary actions from $\pi$, and score them with our guess instead of the real reward:
 
 $$
 \sum_a \guess{a} \, \grad \pi_a \approx \frac{1}{K} \sum_{k=1}^K \guess{A_k} \, \grad \log \pi_{A_k}, \qquad A_1, \ldots, A_K \simiid \pi
