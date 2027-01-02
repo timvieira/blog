@@ -102,4 +102,6 @@ So we do the same thing at every step, with $\pi_a = \pi(a \mid s)$. The average
 
 Our guess, $\guess{a}$, can depend on the state, too. The policy gradient just adds up these bandit gradients over the steps.
 
+The return is noisy, and some of that noise is our own fault: it comes from the actions that we pick later on. But those are bandit problems, too, so we can guess and correct at each of them. If our guesses were perfect, the only noise left would come from the world.
+
 For more on learning from rewards that we didn't see, see [Counterfactual Reasoning and Learning from Logged Data](/blog/counterfactual-reasoning-and-learning-from-logged-data/).
