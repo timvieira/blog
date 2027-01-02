@@ -85,7 +85,7 @@ The probabilities always sum to one, so adding a constant to all of the rewards 
 | Average reward, $\rew{a}$ | <span class="real">5</span> | <span class="real">7</span> | <span class="real">9</span> |
 | Guess, $\guess{a}$ | <span class="guess">6</span> | <span class="guess">7</span> | <span class="guess">8</span> |
 
-Everything is small enough to work out exactly (the variance is the total over the three logits):
+Everything is small enough to work out exactly (the variance<footnote>The variance of the gradient is $\sum_a w_a \bigl( (\rew{a} - \guess{a})^2 + \sigma_a^2 \bigr)$ minus $\bigl\| \sum_a (\rew{a} - \guess{a}) \, \grad \pi_a \bigr\|^2$, where $w_a = \pi_a \, \| \grad \log \pi_a \|^2$. Here, $\sigma_a^2 = 1$.</footnote> is the total over the three logits):
 
 | How we fill in the blanks | Gradient, on average | Variance | Samples needed |
 |---|---|---|---|
